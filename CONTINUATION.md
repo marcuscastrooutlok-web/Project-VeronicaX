@@ -1460,3 +1460,14 @@ No fork `marcuscastrooutlok-web/rexglue-sdk`, branch `test/ppc-interior-branch-t
 O patch de caracterização permanece no mesmo branch, commit anterior `319581c55c82e315c2c7d2d80d04914d272f09b9`; o workflow está agora no HEAD `9c65c6d772fc517704b01963d21df39165930353`.
 
 Nenhum workflow Android ou APK foi iniciado. Nenhuma correção de produção foi aplicada.
+
+
+## 2026-11-29 — CI PPC codegen: primeira execução e correção do ambiente
+
+- Repositório SDK: `marcuscastrooutlok-web/rexglue-sdk`, branch `test/ppc-interior-branch-targets`.
+- Execução CI #1: https://github.com/marcuscastrooutlok-web/rexglue-sdk/actions/runs/46297253396 — falhou na etapa de dependências, antes de configurar/compilar os testes.
+- Causa confirmada nos logs: Ubuntu 24.04 não encontra o pacote apt `vulkan-sdk` (exit code 100). Nenhuma conclusão sobre os testes PPC pode ser tirada dessa execução.
+- Correção aplicada no workflow `.github/workflows/ppc-codegen-unit-tests.yml`: substituído `vulkan-sdk` por `libvulkan-dev`. Preset `linux-amd64` existe em `CMakePresets.json`; opção `REXGLUE_BUILD_TESTS` e alvo `unit_tests` foram confirmados em `CMakeLists.txt` e `tests/unit/CMakeLists.txt`.
+- Os dois testes adicionados em `tests/unit/codegen/codegen_writer_test.cpp` são testes de caracterização do comportamento atual (esperam os diagnósticos unresolved), não uma correção funcional. Ainda precisam compilar e executar.
+- Commit da correção do workflow: `d4976696b9da438530b5ffeb4bd873837aaef2ae`.
+- Nenhuma compilação Android foi iniciada; o bloqueio de codegen continua aberto até validar os testes e implementar transferência de controle que preserve a semântica PPC.
