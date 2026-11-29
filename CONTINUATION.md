@@ -1471,3 +1471,15 @@ Nenhum workflow Android ou APK foi iniciado. Nenhuma correção de produção fo
 - Os dois testes adicionados em `tests/unit/codegen/codegen_writer_test.cpp` são testes de caracterização do comportamento atual (esperam os diagnósticos unresolved), não uma correção funcional. Ainda precisam compilar e executar.
 - Commit da correção do workflow: `d4976696b9da438530b5ffeb4bd873837aaef2ae`.
 - Nenhuma compilação Android foi iniciada; o bloqueio de codegen continua aberto até validar os testes e implementar transferência de controle que preserve a semântica PPC.
+
+
+## 2026-11-29 — CI PPC codegen: compilação dos testes concluída
+
+- SDK: `marcuscastrooutlok-web/rexglue-sdk`, branch `test/ppc-interior-branch-targets`.
+- Execução #2: https://github.com/marcuscastrooutlok-web/rexglue-sdk/actions/runs/46320417821 (commit `d4976696b9da438530b5ffeb4bd873837aaef2ae`).
+- A correção de dependência (`vulkan-sdk` → `libvulkan-dev`) permitiu instalar pacotes, configurar CMake e compilar `unit_tests) com sucesso.
+- CTest executou 218 testes: 212 passaram e 6 falharam. Falhas reportadas: calendário/FILETIME e round-trip de tempo (testes 4, 36, 67, 161), além de `Depfile escapes characters make treats as syntax` (teste 11) e mais uma falha de calendário no conjunto. Nenhuma dessas falhas é um dos dois novos testes PPC.
+- Teste 153 passou: `Unconditional branch to another function's interior is currently unresolved`.
+- Teste 154 passou: `Conditional branch to another function's interior is currently unresolved`.
+- Conclusão: os testes caracterizam o bug de codegen e confirmam que os destinos interiores estão sendo classificados como unresolved. Isso ainda não implementa a correção semântica; próximos passos são isolar os testes de codegen no CI e implementar/testar uma transferência PPC de controle que mantenha o estado do contexto e não converta `b/bc` com LK=0 em chamada/retorno.
+- Nenhuma compilação Android foi iniciada.
