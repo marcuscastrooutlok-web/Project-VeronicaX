@@ -1337,3 +1337,18 @@ Foi feita uma leitura direta do código acessível no branch padrão atual de `r
 Nenhuma alteração no SDK foi feita. Nenhum workflow foi disparado.
 
 Local deste registro: `marcuscastrooutlok-web/Project-VeronicaX`, branch `android-arm64`, arquivo `CONTINUATION.md` na raiz.
+
+
+## 2026-11-28 — conexão GitHub restabelecida e branch verificada
+
+- Autenticação do GitHub restabelecida com a conta correta: `marcuscastrooutlok-web`.
+- Repositório confirmado: `marcuscastrooutlok-web/Project-VeronicaX`.
+- Permissões retornadas pela API: `admin=true`, `push=true`, `pull=true`; portanto, a conta tem permissão de escrita no repositório.
+- Branch de trabalho `android-arm64` localizada e acessível. Não foi usada a branch `master`.
+- HEAD observado no momento da verificação: `1fd5bdeef4bcc7a83f9d7073386cc5acc660c9f9`.
+- `CONTINUATION.md` foi lido na própria branch antes desta atualização; SHA do arquivo lido: `9c10e5afd246b04c58cad4b814d3036d438e8179`.
+- A reconexão não alterou código-fonte, configurações, workflow ou artefatos. Nenhuma compilação foi disparada.
+- O trabalho técnico continua no ponto documentado acima: preparar testes de regressão para branches PPC `b` e `bc` com destino ao interior de outra `FunctionNode`, usando o caminho real de emissão. A comparação com o snapshot atual do SDK serve apenas como orientação; ainda é necessário confirmar o caminho no commit fixado `bd833a2a`.
+- Próximo passo: retomar a inspeção/teste no SDK fixado, sem alterar configurações do jogo nem iniciar build Android antes de comprovar a correção.
+
+Local deste registro: repositório `marcuscastrooutlok-web/Project-VeronicaX`, branch `android-arm64`, arquivo `CONTINUATION.md` na raiz.
