@@ -1307,3 +1307,33 @@ Local do registro: `marcuscastrooutlok-web/Project-VeronicaX`, branch `android-a
 - Nenhum arquivo do SDK foi alterado: o acesso disponível a `rexglue/rexglue-sdk@bd833a2a` nesta sessão é de leitura. Não modificar o projeto Android para mascarar o problema.
 - Próximo passo: rastrear `FunctionNode::emitCpp` até a criação do `ppc_insn` e dispatcher; implementar teste com pipeline verdadeiro, ou preparar patch separado no fork gravável do SDK. Só então corrigir branch inter-função e executar testes unitários.
 - Nenhuma compilação Android iniciada.
+
+
+## 2026-11-28 — rastreamento da emissão real PPC (comparação do upstream atual)
+
+Foi feita uma leitura direta do código acessível no branch padrão atual de `rexglue/rexglue-sdk`. Importante: esse conteúdo retornou blobs diferentes dos registrados para o SDK pinado `bd833a2a`; portanto, os achados abaixo são usados para localizar o caminho de teste, não para afirmar que o pin do projeto já contém essas mudanças.
+
+### Caminho real de emissão localizado
+
+- `FunctionNode::EmitCpp()` está implementado em `src/codegen/function_graph.cpp` no snapshot consultado.
+- O método lê as palavras PPC diretamente de `ctx.binary.Translate(block.base)`, convertendo endianess com `memory::load<be_u32>()`.
+- Para cada instrução, chama `Disassemble(data, 4, block_base, insn)`, que preenche o `ppc_insn` GNU usado pelo `BuilderContext`; em seguida, `ResolveID(insn)` e `DispatchInstruction(id, builder_ctx)` selecionam o builder.
+- Portanto, a rota de teste mais fiel é exatamente a que já existe em `tests/unit/codegen/function_scanner_test.cpp`: `ScannerFixture` carrega palavras PPC big-endian em `StubModule`, cria `CodegenContext`, executa descoberta real de blocos e chama `FunctionNode::EmitCpp()` sobre os bytes originais. Não é necessário injetar manualmente `ppc_insn` nem chamar o builder diretamente.
+- O arquivo já contém testes que geram branches reais (`b`, `bc`/beq), montam duas `FunctionNode`s, transferem `unresolved_jumps` para o grafo e verificam o C++ emitido. Isso é uma base mais adequada que o antigo `WriterFixture`, que só usa `blr`.
+
+### Comportamento do branch confirmado no snapshot consultado
+
+- `src/codegen/builder/control_flow.cpp`: `Build<PPC_INST_B>` classifica o destino; `InternalLabel` vira `goto`, `Function/Import` vira tail call ou call+return, e `Unknown` fora do chamador ainda cai em `EmitFunctionCall(target)` + `return`.
+- O mesmo arquivo mostra os builders condicionais especializados usando `EmitConditionalBranch()`; os caminhos de branch para fora da função precisam ser cobertos por teste separado.
+- `src/codegen/ppc/disasm.cpp` confirma que `Disassemble()` usa o decodificador GNU PowerPC big-endian e retorna a estrutura `ppc_insn` consumida pelo dispatcher.
+
+### Próxima ação objetiva
+
+1. Reabrir o ref completo do SDK fixado em `bd833a2a` (o fetch com o nome abreviado falhou; não substituir silenciosamente pelo branch padrão).
+2. Comparar os arquivos `function_graph.cpp`, `function_scanner_test.cpp`, `builder/control_flow.cpp` e `builder_context` entre o pin e o snapshot atual.
+3. No pin correto, criar os casos mínimos de caracterização usando `StubModule`/descoberta real e bytes big-endian: `b` para interior de outra função, `bc` para interior, branch para entrada exata e label interno. Verificar a semântica do destino, não apenas a presença de texto C++.
+4. Não alterar código de produção, configurações do jogo ou disparar workflow Android até o teste estar executável e a estratégia de transferência de PC/estado estar definida.
+
+Nenhuma alteração no SDK foi feita. Nenhum workflow foi disparado.
+
+Local deste registro: `marcuscastrooutlok-web/Project-VeronicaX`, branch `android-arm64`, arquivo `CONTINUATION.md` na raiz.
