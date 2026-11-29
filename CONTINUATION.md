@@ -1295,3 +1295,15 @@ Local do registro: `marcuscastrooutlok-web/Project-VeronicaX`, branch `android-a
 - Próxima ação: buscar/listar nomes de arquivos ASM PPC por pesquisa de repositório ou usar diretamente uma fixture unitária com `decode_instruction` e `Block`. Montar duas FunctionNodes, com instruções em memória estável, para reproduzir `b` e `bc` para o endereço interior da segunda função; depois gerar C++ e verificar que não chama a entrada da função-alvo nem falha com `REX_FATAL`.
 - Controles obrigatórios: branch para entrada exata continua tail call; branch para label dentro da mesma função continua goto local.
 - Nenhuma alteração de produção e nenhuma compilação Android iniciada.
+
+
+## 2026-11-28 — detalhe do decoder e limites da fixture
+
+- Inspecionado `src/codegen/test_support.cpp`: `AnalyzeTestBinary` registra nós com `discover({{fnAddr, fnSize}}, {}, {})`, sela imediatamente e faz segunda varredura somente para `bl`. Não decodifica instruções para `FunctionNode::instructions()`, nem cria edges para `b/bc`.
+- Confirmado em `src/codegen/ppc/instruction.h` e `src/codegen/ppc/instruction.cpp` que `decode_instruction(address, code)` retorna `ppc::Instruction` com `opcode`, `format` e `branch_target`.
+- `Block` está definido em `include/rex/codegen/function_types.h`; `FunctionNode::discover` recebe vetor de ponteiros para `ppc::Instruction`. A fixture pode manter objetos decodificados em vetor estável.
+- Atenção: builder usa `ppc_insn` (GNU disassembler) como instrução atual, enquanto `ppc::Instruction` é a representação decodificada/cache. Não presumir que basta passar `ppc::Instruction` para emissão. O teste robusto deve passar pelo caminho normal de `FunctionNode::emitCpp`, com bytes PPC no `TestModule`, e não chamar builder diretamente.
+- Fixture atual em `codegen_writer_test.cpp` cria funções com `blr` e sem instruções; não cobre geração de branch. Deve ser estendida para armazenar bytes PPC e acionar emissão normal.
+- Nenhum arquivo do SDK foi alterado: o acesso disponível a `rexglue/rexglue-sdk@bd833a2a` nesta sessão é de leitura. Não modificar o projeto Android para mascarar o problema.
+- Próximo passo: rastrear `FunctionNode::emitCpp` até a criação do `ppc_insn` e dispatcher; implementar teste com pipeline verdadeiro, ou preparar patch separado no fork gravável do SDK. Só então corrigir branch inter-função e executar testes unitários.
+- Nenhuma compilação Android iniciada.
