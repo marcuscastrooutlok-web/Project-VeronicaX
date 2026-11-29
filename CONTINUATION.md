@@ -1352,3 +1352,19 @@ Local deste registro: `marcuscastrooutlok-web/Project-VeronicaX`, branch `androi
 - Próximo passo: retomar a inspeção/teste no SDK fixado, sem alterar configurações do jogo nem iniciar build Android antes de comprovar a correção.
 
 Local deste registro: repositório `marcuscastrooutlok-web/Project-VeronicaX`, branch `android-arm64`, arquivo `CONTINUATION.md` na raiz.
+
+
+## 2026-11-29 — descoberta do fixture de testes PPC (registro explícito)
+
+A inspeção do SDK identificou um fixture de testes existente que permite reproduzir o fluxo real de descoberta e emissão de código PPC:
+
+- Fixture: `ScannerFixture`.
+- Arquivo localizado no snapshot consultado: `tests/unit/codegen/function_scanner_test.cpp`.
+- O fixture monta palavras PowerPC em big-endian, carrega os bytes em um módulo de teste, cria o `CodegenContext` a partir de `BinaryView::FromModule()`, inicializa a decodificação e descobre os blocos.
+- Os testes existentes registram funções, descobrem blocos, definem fallthroughs, selam os nós e chamam `EmitCpp()`. Também já cobrem branches para a entrada exata de outra função e preservação da condição em branch condicional.
+- Isso oferece uma base adequada para adicionar testes de caracterização para branches `b` e `bc` cujo destino cai no interior de outra `FunctionNode`, além dos controles para chamada à entrada exata e salto para label local.
+- Resultado esperado dos novos testes: provar que o branch para endereço interior não é convertido incorretamente em chamada para a entrada da função, não gera `REX_FATAL` no caso condicional e preserva a semântica de transferência e o estado PPC.
+- Ressalva importante: o arquivo/fixture foi confirmado no snapshot upstream `880528c898c3b2ba5feb6d8869a5f53112fd1f95`; esse snapshot ainda não foi comprovado como idêntico ao SDK fixado pelo projeto (`bd833a2a`). Portanto, a existência e a forma exata do fixture precisam ser conferidas no commit fixado antes de implementar os testes.
+- Nenhuma alteração no SDK, no código do jogo ou no workflow Android foi feita nesta etapa. Nenhuma compilação Android foi iniciada.
+
+Próxima ação técnica: comparar o arquivo e as APIs do `ScannerFixture` no commit fixado `bd833a2a`; em seguida, criar primeiro os testes de caracterização no SDK, validar a semântica PPC e só então avaliar a correção de produção.
