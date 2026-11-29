@@ -1384,3 +1384,24 @@ A comparação foi feita diretamente no repositório `rexglue/rexglue-sdk`, usan
 - Nenhuma alteração foi feita no SDK ou no projeto Android; nenhum workflow ou APK foi iniciado.
 
 Próximo passo: estender o fixture de `codegen_writer_test.cpp` no próprio SDK para gerar casos controlados com `b` e `bc`, e observar o C++ emitido. Manter casos de controle para branch à entrada exata de outra função e label local. Antes de propor correção de produção, confirmar como o builder trata destino interior de outra função e qual mecanismo pode preservar o PC e o estado PPC.
+
+
+## 2026-11-29 — desenho concreto dos testes de branch no SDK bd833a2a
+
+A leitura integral dos trechos relevantes confirmou como montar os casos sem simular o builder manualmente:
+
+- `FunctionNode::emitCpp()` percorre cada `Block`, obtém os bytes pelo `BinaryView`, decodifica cada instrução com `Disassemble(data, 4, blockBase, insn)` e chama `DispatchInstruction()` com um `BuilderContext` real.
+- O `WriterFixture` de `tests/unit/codegen/codegen_writer_test.cpp` já cria o `TestModule`, `BinaryView`, `CodegenContext`, funções seladas e executa `CodegenWriter::write(false)`. A fixture pode ser generalizada para receber um vetor de palavras PPC big-endian e descrições de funções/blocos, em vez de apenas emitir `blr` em cada endereço.
+- Codificação de teste proposta, com endereços relativos:
+  - `b +4`, sem LK: palavra PPC `0x48000004`. Deve saltar do primeiro bloco para o endereço interior da segunda função, sem atualizar LR.
+  - `beq +4`, sem LK: palavra PPC `0x40820004` (condição CR0.EQ). Deve preservar o teste condicional e transferir para o mesmo endereço interior quando a condição for verdadeira.
+  - Controles: branch para entrada exata de função e branch para label dentro da própria função.
+- Para cada caso, a asserção principal deve examinar o C++ gerado, não apenas o resultado de `classifyTarget()`: o caso interior não pode chamar a função pelo endereço-base, nem emitir `REX_FATAL`; o caso `bc` deve manter a condição. Os controles devem preservar o comportamento já esperado.
+- Diagnóstico observado no código fixado:
+  - `classifyTarget()` reconhece import, entrada exata de função e endereço dentro da própria função; um endereço interior de outra função cai em `TargetKind::Unknown`.
+  - `build_b()`, nesse caso, chama `emit_function_call(target)` e retorna; `emit_function_call()` não encontra `CallTarget` e emite `REX_FATAL`.
+  - `emit_conditional_branch()`, para `Unknown`, emite `REX_FATAL` sob a condição CR. Isso reproduz diretamente a falha sem confundir salto sem LK com chamada.
+- A codificação e o plano acima são casos de teste propostos; ainda não foram compilados nem executados. O SDK `rexglue/rexglue-sdk` não foi alterado, e não foi criada uma cópia/fork para escrita nesta etapa.
+- Nenhum arquivo de código do jogo foi alterado. Nenhum workflow Android ou APK foi iniciado.
+
+Próxima etapa: preparar um patch de teste isolado para o repositório SDK correto (ou obter um fork de trabalho autorizado), executar somente os testes unitários de codegen e verificar as quatro classes de branch antes de propor qualquer alteração de produção.
