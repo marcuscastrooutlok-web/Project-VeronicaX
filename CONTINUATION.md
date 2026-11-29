@@ -1405,3 +1405,27 @@ A leitura integral dos trechos relevantes confirmou como montar os casos sem sim
 - Nenhum arquivo de código do jogo foi alterado. Nenhum workflow Android ou APK foi iniciado.
 
 Próxima etapa: preparar um patch de teste isolado para o repositório SDK correto (ou obter um fork de trabalho autorizado), executar somente os testes unitários de codegen e verificar as quatro classes de branch antes de propor qualquer alteração de produção.
+
+
+## 2026-11-29 — testes de caracterização criados no fork do SDK
+
+Foi localizado um fork gravável do SDK na conta correta e criada uma branch isolada para os testes:
+
+- Fork: `marcuscastrooutlok-web/rexglue-sdk`.
+- Branch: `test/ppc-interior-branch-targets`.
+- Base exata: commit fixado `bd833a2a`.
+- Arquivo alterado: `tests/unit/codegen/codegen_writer_test.cpp`.
+- Commit dos testes: `319581c55c82e315c2c7d2d80d04914d272f09b9`.
+
+O patch acrescenta uma fixture sintética com duas funções:
+- Função de origem em `0x82000000`, com uma instrução de branch.
+- Função de destino iniciando em `0x82000004`, com 8 bytes; o destino do branch é `0x82000008`, isto é, a segunda instrução, não a entrada da função.
+- O binário é carregado como bytes big-endian e a geração passa por `CodegenWriter::write(true)`, exercitando a emissão real de C++.
+
+Dois testes de caracterização foram acrescentados:
+- `b +8` (`0x48000008`), LK=0: verifica que a geração atual emite a mensagem de chamada não resolvida para o endereço interior, apesar de ser um branch sem link.
+- `beq +8` (`0x40820008`), LK=0: verifica que a geração atual emite a mensagem de branch não resolvido para o mesmo endereço interior.
+
+Esses testes registram o comportamento defeituoso atual como linha de base; **não representam ainda a correção esperada**. O passo seguinte será executar os testes unitários do SDK nesse branch, confirmar que os testes reproduzem o comportamento observado e então transformar as asserções em critérios para a correção semântica. A execução dos testes ainda não foi realizada. Nenhuma alteração de produção foi feita.
+
+Não foi iniciado workflow Android nem compilação de APK. O repositório `Project-VeronicaX` continua sem alterações de código nesta etapa; este registro atualiza somente o documento de continuação.
