@@ -1443,3 +1443,20 @@ Não foi iniciado workflow Android nem compilação de APK. O repositório `Proj
 - Nenhum código de produção foi alterado; nenhum APK/workflow Android foi iniciado.
 
 Próxima ação necessária: habilitar um workflow dedicado de CI para a branch de teste (configurando `REXGLUE_BUILD_TESTS=ON`, compilando o alvo `unit_tests` e executando `ctest` ou o binário Catch2) ou dispará-lo manualmente pelo GitHub Actions. Só depois de resultado real devemos ajustar os testes ou avançar para a correção de produção.
+
+
+## 2026-11-29 — workflow dedicado de testes unitários criado e disparado
+
+No fork `marcuscastrooutlok-web/rexglue-sdk`, branch `test/ppc-interior-branch-targets`:
+
+- Criado `.github/workflows/ppc-codegen-unit-tests.yml`.
+- O workflow possui gatilhos `workflow_dispatch`, `push` na branch de teste e `pull_request`.
+- Configura o SDK com `REXGLUE_BUILD_TESTS=ON`, desativa Tracy/perf counters para reduzir dependências, compila o alvo `unit_tests` e executa `ctest --output-on-failure`.
+- Commit do workflow: `9c65c6d772fc517704b01963d21df39165930353`.
+- A criação do workflow disparou automaticamente a execução GitHub Actions #1: run ID `46297253396`.
+- Job: `141453919636`, estado observado: `queued`. Portanto, a execução foi iniciada/encaminhada, mas ainda não há resultado de compilação ou testes. O resultado deverá ser consultado antes de qualquer conclusão.
+- Link da execução: https://github.com/marcuscastrooutlok-web/rexglue-sdk/actions/runs/46297253396
+
+O patch de caracterização permanece no mesmo branch, commit anterior `319581c55c82e315c2c7d2d80d04914d272f09b9`; o workflow está agora no HEAD `9c65c6d772fc517704b01963d21df39165930353`.
+
+Nenhum workflow Android ou APK foi iniciado. Nenhuma correção de produção foi aplicada.
