@@ -1429,3 +1429,17 @@ Dois testes de caracterização foram acrescentados:
 Esses testes registram o comportamento defeituoso atual como linha de base; **não representam ainda a correção esperada**. O passo seguinte será executar os testes unitários do SDK nesse branch, confirmar que os testes reproduzem o comportamento observado e então transformar as asserções em critérios para a correção semântica. A execução dos testes ainda não foi realizada. Nenhuma alteração de produção foi feita.
 
 Não foi iniciado workflow Android nem compilação de APK. O repositório `Project-VeronicaX` continua sem alterações de código nesta etapa; este registro atualiza somente o documento de continuação.
+
+
+## 2026-11-29 — tentativa de execução dos testes unitários: bloqueio de disparo
+
+- Revisei os workflows presentes no fork `marcuscastrooutlok-web/rexglue-sdk`, branch `test/ppc-interior-branch-targets`.
+- O workflow `.github/workflows/lint.yaml` executa verificação de formatação e testes Python, mas não configura nem compila `tests/unit/unit_tests`.
+- O workflow `.github/workflows/build-linux-amd64.yaml` só é acionado por tags `v*` e chama o build reutilizável de distribuição; não executa o alvo de testes unitários.
+- O workflow reutilizável `.github/workflows/_build-platform.yaml` configura e compila a instalação do SDK, mas não habilita explicitamente `REXGLUE_BUILD_TESTS` nem executa `ctest`/ `unit_tests`.
+- As ações GitHub disponíveis nesta sessão permitem consultar arquivos e execuções e repetir jobs já existentes, mas não expõem a operação `workflow_dispatch` para iniciar um novo workflow de testes. Não existe execução unitária existente para repetir.
+- Por isso, **os testes ainda não foram executados**. Não vou marcar como aprovados nem iniciar um build de distribuição/Android como substituto.
+- O patch de testes permanece no fork `marcuscastrooutlok-web/rexglue-sdk`, branch `test/ppc-interior-branch-targets`, commit `319581c55c82e315c2c7d2d80d04914d272f09b9`.
+- Nenhum código de produção foi alterado; nenhum APK/workflow Android foi iniciado.
+
+Próxima ação necessária: habilitar um workflow dedicado de CI para a branch de teste (configurando `REXGLUE_BUILD_TESTS=ON`, compilando o alvo `unit_tests` e executando `ctest` ou o binário Catch2) ou dispará-lo manualmente pelo GitHub Actions. Só depois de resultado real devemos ajustar os testes ou avançar para a correção de produção.
