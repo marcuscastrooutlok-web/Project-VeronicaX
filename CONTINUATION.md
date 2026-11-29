@@ -1368,3 +1368,19 @@ A inspeção do SDK identificou um fixture de testes existente que permite repro
 - Nenhuma alteração no SDK, no código do jogo ou no workflow Android foi feita nesta etapa. Nenhuma compilação Android foi iniciada.
 
 Próxima ação técnica: comparar o arquivo e as APIs do `ScannerFixture` no commit fixado `bd833a2a`; em seguida, criar primeiro os testes de caracterização no SDK, validar a semântica PPC e só então avaliar a correção de produção.
+
+
+## 2026-11-29 — confirmação do fixture no SDK fixado bd833a2a
+
+A comparação foi feita diretamente no repositório `rexglue/rexglue-sdk`, usando a referência fixada `bd833a2a`:
+
+- A tentativa de buscar `tests/unit/codegen/function_scanner_test.cpp` nesse commit retornou 404. Portanto, o `ScannerFixture` descrito no registro anterior **não está presente no commit fixado**; ele pertence ao snapshot upstream mais recente `880528c898c3b2ba5feb6d8869a5f53112fd1f95`. Não usar esse fixture como se estivesse disponível na versão fixada.
+- No commit fixado, existe `tests/unit/codegen/codegen_writer_test.cpp` (blob `9b4b90c513fb4ebb2773bddbbec3f4ad23cf60ee`).
+- Esse arquivo contém `WriterFixture`, que cria bytes de teste, carrega-os em `TestModule`, constrói `CodegenContext` via `BinaryView::fromModule()`, registra `FunctionNode`s com blocos, sela os nós e chama `CodegenWriter::write()`. A emissão real de C++ é exercitada nesse caminho.
+- Limitação atual: o binário sintético do fixture contém apenas `blr` (0x4E800020), uma instrução por função. Assim, ainda não caracteriza branches PPC.
+- `tests/unit/CMakeLists.txt` inclui `codegen/codegen_writer_test.cpp`, mas não inclui `function_scanner_test.cpp` nem testes separados `function_graph_test.cpp`/`function_node_test.cpp` nesse commit.
+- `include/rex/codegen/test_support.h` e `src/codegen/test_support.cpp` também existem, mas `AnalyzeTestBinary()` registra funções a partir de símbolos e varre apenas instruções `bl`; não é suficiente, sozinho, para testar os branches `b`/`bc`.
+- A implementação de `FunctionNode::emitCpp()` no arquivo `src/codegen/function_graph.cpp` lê os bytes de cada bloco do `BinaryView`, chama `Disassemble()` e despacha o resultado para os builders. Portanto, o caminho do `WriterFixture` é uma base válida para criar testes de emissão com instruções PPC reais, desde que o binário sintético e os limites/blocos sejam preparados corretamente.
+- Nenhuma alteração foi feita no SDK ou no projeto Android; nenhum workflow ou APK foi iniciado.
+
+Próximo passo: estender o fixture de `codegen_writer_test.cpp` no próprio SDK para gerar casos controlados com `b` e `bc`, e observar o C++ emitido. Manter casos de controle para branch à entrada exata de outra função e label local. Antes de propor correção de produção, confirmar como o builder trata destino interior de outra função e qual mecanismo pode preservar o PC e o estado PPC.
