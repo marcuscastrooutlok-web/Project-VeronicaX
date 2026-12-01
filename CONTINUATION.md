@@ -1566,3 +1566,44 @@ O destino de um branch interior a outro nó não pode ser resolvido com um simpl
 - Nenhum workflow Android ou APK foi iniciado.
 
 Local deste registro: repositório `marcuscastrooutlok-web/Project-VeronicaX`, branch `android-arm64`, arquivo `CONTINUATION.md` na raiz.
+
+
+## 2026-11-30 — requisitos do mecanismo de transferência entre blocos PPC
+
+Nova revisão de `BuilderContext`, acesso a registradores e builders de fluxo de controle no SDK `rexglue/rexglue-sdk@bd833a2a`.
+
+### Fatos confirmados
+
+- `BuilderContext::r/f/v/cr/ctr/xer/reserved()` pode emitir acesso direto a `PPCContext` ou a variáveis locais, dependendo das flags da configuração.
+- As flags de localização de registradores começam desativadas em `RecompilerConfig`. Na configuração padrão, os registradores PPC são acessados pelo `ctx`; porém o SDK também suporta configurações que criam cópias locais e exige sincronização específica para chamadas e SEH funclets.
+- Além dos registradores, a emissão pode criar temporários locais (`temp`, `vTemp`, `env`, `ea`) e manter estado de geração como CSR. Portanto, mover execução entre blocos/funções precisa definir quais valores são persistentes, quais são transitórios e quando sincronizar/restaurar estado.
+- `build_b()` trata destino interno como `goto`, destino de função/import como chamada seguida de retorno, e destino desconhecido externo também acaba em chamada seguida de retorno. O último caso é semanticamente incorreto para branch PPC `b` com LK=0.
+- `build_bl()` define LR para endereço seguinte e chama a função-alvo; `blr` retorna da função C++ atual. A solução não pode confundir a semântica de `b`, `bl`, `blr` e branches condicionais.
+- `build_bctr()` trata jump tables como switch local, chama funções em destinos reconhecidos e termina com `return`; sem jump table, usa despacho indireto e retorna. A nova arquitetura terá de cobrir também transferências indiretas.
+
+### Avaliação preliminar (proposta, ainda não implementada)
+
+Uma arquitetura baseada em blocos com PC explícito parece mais coerente do que tentar transformar endereços interiores em funções PPC comuns. O contrato teria de representar pelo menos:
+1. endereço do próximo bloco/PC de convidado;
+2. estado PPC compartilhado e preservado entre transferências;
+3. distinção entre continuação local, branch externo sem link, chamada com link, retorno e destino indireto;
+4. sincronização de registradores que estejam localizados em variáveis C++ antes de sair de um bloco;
+5. tratamento de temporários/setjmp, CSR e SEH, sem presumir que todo estado auxiliar pode ser descartado em cada fronteira.
+
+Uma implementação possível seria gerar funções de bloco que retornem um resultado de controle (por exemplo, próximo PC ou tipo de transferência) e um dispatcher que continue executando pelo PC. Isso é somente uma hipótese de desenho: ainda não foi provado que seja a menor mudança nem que se integre sem regressões ao dispatcher/runtime atual. Alternativa a comparar: agrupar blocos relacionados em uma unidade de emissão compartilhada com labels/dispatch central, mantendo funções C++ convencionais para chamadas e retornos reais.
+
+### Testes necessários antes de adotar a proposta
+
+- `b` LK=0 para bloco interior: não alterar LR e não retornar como chamada.
+- `bc` tomado/não tomado para bloco interior: respeitar CR/CTR e selecionar PC correto.
+- `bl`/retorno: gravar LR e retornar ao endereço PPC correto.
+- `blr`, `bctr`, `bctrl` e jump tables.
+- Persistência de GPR/FPR/VMX/CR/CTR/XER/reservation e sincronização das configurações com registradores locais.
+- SEH funclets e compartilhamento de registradores.
+- Bloco-alvo ainda alcançável por sua entrada normal, sem emissão duplicada ou ownership ambíguo.
+
+### Estado
+
+Nenhuma implementação de produção foi feita. Os testes PPC existentes continuam caracterizando o comportamento incorreto atual. Nenhum workflow Android ou APK foi iniciado.
+
+Local deste registro: repositório `marcuscastrooutlok-web/Project-VeronicaX`, branch `android-arm64`, arquivo `CONTINUATION.md` na raiz.
