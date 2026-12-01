@@ -1607,3 +1607,33 @@ Uma implementação possível seria gerar funções de bloco que retornem um res
 Nenhuma implementação de produção foi feita. Os testes PPC existentes continuam caracterizando o comportamento incorreto atual. Nenhum workflow Android ou APK foi iniciado.
 
 Local deste registro: repositório `marcuscastrooutlok-web/Project-VeronicaX`, branch `android-arm64`, arquivo `CONTINUATION.md` na raiz.
+
+
+## 2026-11-30 — propriedade dos blocos e viabilidade de agrupamento entre FunctionNodes
+
+Inspecionados no fork do SDK `marcuscastrooutlok-web/rexglue-sdk`, branch `test/ppc-interior-branch-targets`, sobre a base `bd833a2a`: `include/rex/codegen/function_types.h` (Block); `include/rex/codegen/function_node.h`; `src/codegen/phase_discover.cpp`; `src/codegen/function_graph.cpp` (implementação de FunctionNode e emissão); `src/codegen/codegen_writer.cpp`.
+
+### Descobertas
+
+1. `Block` é apenas um intervalo `{base, size}`. Não possui ID global, ponteiro de owner, identificador de região compartilhada nem metadados de entrada alternativa.
+2. `discoverFunction()` chama `discoverBlocks()` para um endereço de função e transfere o vetor de blocos retornado diretamente para aquele `FunctionNode` por `node->discover(...)`. A atribuição de propriedade ocorre por nó durante a descoberta.
+3. `FunctionNode::discover()` guarda seus próprios blocos/instruções e aumenta `size_` até cobrir o maior fim de bloco. Não existe etapa que normalize ou deduplique globalmente a propriedade dos blocos entre nós diferentes.
+4. `FunctionNode::containsAddress()` verifica os blocos do próprio nó (com exceções de range declarado para CONFIG/PDATA). Isso explica por que um destino coberto por bloco de outro nó não se torna label interno do chamador nem é automaticamente resolvido como destino executável.
+5. `FunctionNode::seal()` ordena e combina blocos sobrepostos/adjacentes somente dentro do mesmo nó. Não transfere ownership nem coordena fusão com outro `FunctionNode`.
+6. O writer emite cada nó separadamente e `Block` não contém um contrato para compartilhar o mesmo corpo de bloco por duas entradas.
+
+### Impacto na comparação das arquiteturas
+
+- **Agrupar nós em uma unidade C++ com `goto` compartilhado** não é uma alteração local do writer: seria necessário definir ownership global, resolver sobreposições/duplicações, manter entradas normais de cada função e preservar o contrato de chamadas/SEH. Mesmo na mesma unidade de tradução, `goto` não pode atravessar funções C++.
+- **Dispatcher por PC/bloco** é a alternativa conceitualmente mais consistente com a ausência atual de ownership compartilhado: os blocos precisariam ser registrados uma única vez por endereço/intervalo, e o executor teria de selecionar o bloco pelo PC. Porém ainda exige um contrato de saída/continuação e sincronização de estado; não está pronto para implementação sem examinar os limites e efeitos colaterais dos builders.
+- A simples expansão de um `FunctionNode` para incluir um bloco pertencente a outro nó não é segura: pode causar emissão duplicada e quebrar a entrada/uso independente do nó original.
+
+### Decisão provisória
+
+Não implementar fusão de nós nem `goto` cross-function. Manter dispatcher por PC como hipótese principal para protótipo, mas antes mapear exatamente quais blocos e instruções precisam sobreviver a uma fronteira de dispatch e verificar se os builders podem ser divididos sem perder temporários/CSR/SEH. Ainda não há evidência suficiente para declarar essa arquitetura como patch mínimo.
+
+### Estado
+
+Somente inspeção de código; nenhum arquivo de produção do SDK, configuração do jogo ou workflow Android foi alterado. Nenhum APK foi gerado. Os testes PPC continuam sendo caracterizações do bug atual.
+
+Local deste registro: repositório `marcuscastrooutlok-web/Project-VeronicaX`, branch `android-arm64`, arquivo `CONTINUATION.md` na raiz.
