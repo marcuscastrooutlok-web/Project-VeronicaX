@@ -1483,3 +1483,33 @@ Nenhum workflow Android ou APK foi iniciado. Nenhuma correção de produção fo
 - Teste 154 passou: `Conditional branch to another function's interior is currently unresolved`.
 - Conclusão: os testes caracterizam o bug de codegen e confirmam que os destinos interiores estão sendo classificados como unresolved. Isso ainda não implementa a correção semântica; próximos passos são isolar os testes de codegen no CI e implementar/testar uma transferência PPC de controle que mantenha o estado do contexto e não converta `b/bc` com LK=0 em chamada/retorno.
 - Nenhuma compilação Android foi iniciada.
+
+
+## 2026-11-30 — análise da arquitetura de emissão para branches PPC entre funções
+
+Revisão feita diretamente no SDK pinado pelo projeto, `rexglue/rexglue-sdk@bd833a2a`, sem usar o snapshot upstream mais recente como substituto.
+
+### Confirmações adicionais no código
+
+- `FunctionNode::emitCpp()` emite cada nó como uma função C++ independente (`DEFINE_REX_FUNC`) e percorre somente os blocos pertencentes àquele nó.
+- O `CodegenWriter::write()` coleta os nós e chama `emitCpp()` separadamente para cada função; não existe nesta etapa uma unidade de emissão compartilhada entre funções.
+- `FunctionGraph::tryResolveFunction()` resolve saltos como label somente se o endereço estiver coberto pelos blocos do próprio nó; como função externa somente quando o destino é exatamente a base de outro nó; e como import. Endereço interior de outro nó continua sem resolução.
+- `FunctionGraph::getFunctionContaining()` também não resolve genericamente o problema: consulta apenas o candidato de maior base anterior ao endereço e retorna-o se `containsAddress()` aceitar o endereço. Não é uma API de despacho para executar a partir de um PC interior.
+- `FunctionGraph::absorbRegionIntoFunction()` apenas acrescenta um bloco ao nó escolhido. O método não remove nem transfere automaticamente a propriedade do bloco de outro nó, não resolve duplicação de emissão e não estabelece uma entrada alternativa.
+- A fase `Merge` atualmente itera sobre saltos pendentes, tenta resolvê-los e sela funções; não executa uma fusão geral de nós para destinos interiores.
+- O dispatcher runtime também não oferece solução pronta: `FunctionDispatcher::Execute(ThreadState*, address)` procura a função por endereço exato com `GetFunction(address)`; não há lookup de função contendo o PC nem parâmetro de PC inicial para entrar no meio do corpo gerado.
+
+### Consequência para a correção
+
+Não é seguro simplesmente absorver o bloco no chamador ou converter o branch em chamada. Isso pode duplicar instruções, perder uma entrada de função que também seja chamada por outros caminhos, ou alterar LR/retorno e o estado dos registradores. O dispatcher atual também não pode ser usado como trampolim para um endereço interior sem uma extensão explícita e sem definir como o código gerado retoma a execução naquele PC.
+
+A correção de produção ainda não foi aplicada. A direção de arquitetura a avaliar é uma representação explícita de regiões/entradas de controle compartilhadas (ou mecanismo equivalente de execução por PC), com testes que demonstrem: (1) branch `b` LK=0 preserva LR e não retorna como chamada; (2) branch condicional `bc` mantém a condição; (3) o alvo interior pode continuar acessível por sua entrada própria quando aplicável; (4) blocos não são emitidos duas vezes de modo conflitante; e (5) registradores PPC e SEH não sofrem regressão.
+
+### Estado e próximo passo
+
+- Nenhuma alteração de produção no SDK.
+- Nenhuma alteração em `config/functions.toml` ou `config/gaps.toml`.
+- Nenhum workflow Android ou APK iniciado.
+- Próximo passo técnico: verificar se o SDK já tem uma abstração reutilizável para dispatch por PC/continuations além de `FunctionDispatcher`; caso não exista, desenhar um patch mínimo de runtime + codegen e testes unitários sem implementar uma fusão de blocos insegura.
+
+Local deste registro: repositório `marcuscastrooutlok-web/Project-VeronicaX`, branch `android-arm64`, arquivo `CONTINUATION.md` na raiz.
