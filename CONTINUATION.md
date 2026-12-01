@@ -1540,3 +1540,29 @@ Não foi encontrada no commit pinado uma abstração existente que permita retom
 Nenhuma alteração de produção, configuração do jogo ou workflow Android foi feita. Nenhum APK foi iniciado.
 
 Local deste registro: repositório `marcuscastrooutlok-web/Project-VeronicaX`, branch `android-arm64`, arquivo `CONTINUATION.md` na raiz.
+
+
+## 2026-11-30 — detalhamento da emissão de blocos em FunctionNode
+
+Inspecionada a implementação completa de `FunctionNode::emitCpp()` no SDK fork `marcuscastrooutlok-web/rexglue-sdk`, branch `test/ppc-interior-branch-targets`, arquivo `src/codegen/function_graph.cpp` (base do projeto: SDK pinado `bd833a2a`).
+
+### Comportamento confirmado
+
+- `FunctionNode::emitCpp()` gera uma única função C++ (`DEFINE_REX_FUNC`) para cada nó não-import.
+- A primeira passagem percorre somente os blocos pertencentes ao nó e coleta alvos de `b`/`bc`, destinos de switch tables e hooks como labels locais.
+- A segunda passagem percorre os mesmos blocos, decodifica cada instrução e chama `DispatchInstruction()` para emitir o corpo.
+- Os labels são emitidos no corpo daquela função, antes da instrução cujo endereço coincide com o label. Não existe uma tabela global de labels que permita saltar diretamente para o corpo de outro `FunctionNode`.
+- O `CodegenWriter::write()` chama `emitCpp()` separadamente para cada nó e grava os corpos em arquivos/partições de recompilação. Isso confirma que o writer não cria uma unidade comum de blocos entre funções.
+- A emissão pode criar variáveis locais para registradores quando os flags correspondentes estão habilitados. Na configuração padrão já verificada, esses flags permanecem desativados; portanto, não se deve propor ativá-los como correção para o problema de destino interior. O desenho de controle deve continuar correto também para configurações que usem locals e para os caminhos de sincronização de registradores existentes.
+
+### Implicação para o desenho
+
+O destino de um branch interior a outro nó não pode ser resolvido com um simples `goto`: o label pertence a outro corpo C++ e não existe escopo compartilhado. Também não basta emitir uma chamada à função do nó de destino, porque a função é iniciada na sua base e o contrato atual não recebe o PC interior. Uma solução precisa explicitar como a execução chega ao bloco-alvo sem converter indevidamente um branch LK=0 em call/return e sem perder o estado PPC.
+
+### Estado
+
+- Esta etapa foi somente leitura; nenhum arquivo de produção do SDK foi alterado.
+- Os dois testes PPC atuais continuam sendo testes de caracterização do bug, não testes de correção.
+- Nenhum workflow Android ou APK foi iniciado.
+
+Local deste registro: repositório `marcuscastrooutlok-web/Project-VeronicaX`, branch `android-arm64`, arquivo `CONTINUATION.md` na raiz.
