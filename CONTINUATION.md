@@ -1513,3 +1513,30 @@ A correção de produção ainda não foi aplicada. A direção de arquitetura a
 - Próximo passo técnico: verificar se o SDK já tem uma abstração reutilizável para dispatch por PC/continuations além de `FunctionDispatcher`; caso não exista, desenhar um patch mínimo de runtime + codegen e testes unitários sem implementar uma fusão de blocos insegura.
 
 Local deste registro: repositório `marcuscastrooutlok-web/Project-VeronicaX`, branch `android-arm64`, arquivo `CONTINUATION.md` na raiz.
+
+
+## 2026-11-30 — verificação de dispatcher por PC interior no SDK pinado
+
+Inspecionados diretamente em `rexglue/rexglue-sdk@bd833a2a`:
+- `include/rex/ppc/func.h`
+- `include/rex/ppc/context.h`
+- `include/rex/system/function_dispatcher.h`
+- `src/system/function_dispatcher.cpp`
+- `src/codegen/builders/control_flow.cpp`
+- `src/codegen/codegen_writer.cpp`
+
+### Resultado
+
+- A assinatura de código recompilado `PPCFunc` é `void(PPCContext&, uint8_t* base)`; não recebe endereço/PC inicial nem retorna um PC de continuação.
+- `FunctionDispatcher::Execute(ThreadState*, address)` faz `GetFunction(address)` exato e chama o ponteiro registrado. Não procura o bloco/função que contém o endereço e não existe parâmetro para começar a execução no meio do corpo.
+- `PPCContext` preserva o estado dos registradores PPC, mas não implementa despacho/continuação de blocos por PC.
+- O builder `build_b()` ainda trata destino desconhecido fora do chamador como chamada seguida de `return`; isso não preserva a semântica de branch LK=0. O builder condicional emite erro fatal para destino desconhecido.
+- O writer gera cada `FunctionNode` como corpo C++ independente. Não há agrupamento/loop de blocos compartilhados no writer atual.
+
+### Conclusão técnica
+
+Não foi encontrada no commit pinado uma abstração existente que permita retomar diretamente um corpo recompilado em um endereço PPC interior. Registrar um bloco como `PPCFunc` comum não basta, pois a assinatura não transporta PC de entrada/continuação. A solução correta exigirá um contrato explícito de controle entre blocos (por exemplo, dispatch de blocos com estado PPC compartilhado e resultado/PC de próximo bloco), ou uma transformação equivalente comprovadamente semântica. Isso deve ser avaliado antes de tocar no runtime público e precisa contemplar branches condicionais, LR, chamadas, retornos, jump tables e SEH.
+
+Nenhuma alteração de produção, configuração do jogo ou workflow Android foi feita. Nenhum APK foi iniciado.
+
+Local deste registro: repositório `marcuscastrooutlok-web/Project-VeronicaX`, branch `android-arm64`, arquivo `CONTINUATION.md` na raiz.
