@@ -1737,3 +1737,23 @@ A atualização anterior mencionava que os arquivos tinham sido formatados, mas 
 Nenhum código de produção do SDK foi alterado, nenhuma integração ao runtime foi feita e nenhum build Android/APK foi iniciado nesta etapa.
 
 Local deste registro: repositório `marcuscastrooutlok-web/Project-VeronicaX`, branch `android-arm64`, arquivo `CONTINUATION.md` na raiz.
+
+
+## 2026-12-03 — correção de formatação do protótipo PPC enviada para CI
+
+Após consultar os logs do workflow Lint & Format Check #16, foram aplicadas correções nos pontos exatos apontados pelo `clang-format 20.1.8`:
+
+- `include/rex/codegen/ppc/branch_transfer.h`: assinatura e inicializador do resultado ajustados.
+- `tests/unit/codegen/codegen_writer_test.cpp`: chamada de leitura, declaração do TEST_CASE e inicializações de `transfer` ajustadas.
+
+Commits enviados à branch `test/ppc-interior-branch-targets` do repositório `marcuscastrooutlok-web/rexglue-sdk`:
+- Cabeçalho: `9ff136ad6adf88dcdff060267be10ba3511473c1`.
+- Testes: `c90a56e35929f156efa8f25a47c1a9b350995fc1`.
+
+CI iniciado pelo push:
+- Lint & Format Check #17 — execução `47206731182`, ainda em andamento no momento deste registro.
+- PPC codegen unit tests #7 — execução `47206731160`, ainda em andamento no momento deste registro.
+
+Não declarar formatação aprovada nem testes aprovados até o resultado final dessas execuções. A próxima ação é consultar os resultados e, se a formatação passar, seguir para um teste de execução real entre dois blocos PPC. Nenhuma integração de produção ou compilação Android foi iniciada.
+
+Local deste registro: `marcuscastrooutlok-web/Project-VeronicaX`, branch `android-arm64`, arquivo `CONTINUATION.md`.
