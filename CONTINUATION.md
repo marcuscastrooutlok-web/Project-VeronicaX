@@ -1668,3 +1668,24 @@ Não há evidência suficiente para afirmar que um dispatcher genérico por bloc
 Somente inspeção; nenhum código de produção, configuração do jogo ou workflow Android foi alterado. Nenhum APK foi gerado. O bloqueio de codegen permanece aberto.
 
 Local deste registro: repositório `marcuscastrooutlok-web/Project-VeronicaX`, branch `android-arm64`, arquivo `CONTINUATION.md` na raiz.
+
+## 2026-12-03 — protótipo isolado de transferência PPC direta
+
+No fork marcuscastrooutlok-web/rexglue-sdk, branch test/ppc-interior-branch-targets, foi criado um primeiro modelo isolado, ainda sem integração com o gerador ou runtime:
+
+- Novo cabeçalho: include/rex/codegen/ppc/branch_transfer.h.
+- Tipo BranchTransfer: registra nextPc, se LR deve ser escrito e o valor de LR.
+- Função constexpr EvaluateBranchTransfer: representa b/bc com condição já avaliada. Para branch condicional não tomado, seleciona CIA+4; para branch tomado, seleciona o destino; LK determina a atualização de LR para CIA+4.
+- Foram adicionados testes sintéticos para b LK=0 a destino interior, bc tomado e não tomado, e bc LK=1 não tomado.
+
+### Limites importantes deste protótipo
+
+Este é somente um modelo de semântica da transferência. Ainda não executa blocos PPC, não sincroniza registradores/temporários, não lida com chamadas/retornos indiretos, SEH ou CSR, e não foi conectado ao FunctionNode, writer ou dispatcher. Portanto, não corrige ainda os seis alvos interiores do jogo.
+
+Commits no SDK:
+- Cabeçalho do modelo: b3955e468e35dd971dc2994ccf89eb853af13e38
+- Testes do modelo: 6ee40641efa12dfd7cfa125f7dd329d0bf5a321a
+
+Nenhum build Android foi iniciado. A validação CI destes novos testes ainda precisa ser confirmada.
+
+Local deste registro: repositório marcuscastrooutlok-web/Project-VeronicaX, branch android-arm64, arquivo CONTINUATION.md na raiz.
