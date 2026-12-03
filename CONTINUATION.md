@@ -1838,3 +1838,25 @@ Próximo passo verificável: abrir GitHub Actions no fork, selecionar a branch `
 Nenhum código de produção do SDK foi alterado; nenhum teste de execução real entre blocos PPC foi implementado; nenhum build Android ou APK foi produzido.
 
 Local deste registro: repositório `marcuscastrooutlok-web/Project-VeronicaX`, branch `android-arm64`, arquivo `CONTINUATION.md` na raiz.
+
+
+## 2026-12-03 — CI após habilitar workflow_dispatch e nova correção de formatação
+
+O push do commit `24e69ed24884cb616e4c0a8bd3325216b8bdc137` acionou automaticamente os dois workflows da branch `test/ppc-interior-branch-targets` do SDK. Isso demonstra que os gatilhos `push` funcionam; a ausência anterior de runs não deve ser atribuída à falta de `workflow_dispatch`.
+
+Resultados observados:
+- **Lint & Format Check #23**, run `47227186224`: falhou no passo clang-format. O log do clang-format 20.1.8 apontou três violações restantes em `include/rex/codegen/ppc/branch_transfer.h` (linhas 27, 28 e 30). O arquivo de teste não apresentou novas violações neste run.
+- **PPC codegen unit tests #13**, run `47227186275`: no momento da consulta, configuração passou e compilação de `unit_tests` estava em andamento; execução CTest ainda não havia começado. Resultado final pendente.
+
+Nova tentativa de correção:
+- Repositório: `marcuscastrooutlok-web/rexglue-sdk`
+- Branch: `test/ppc-interior-branch-targets`
+- Arquivo: `include/rex/codegen/ppc/branch_transfer.h`
+- Commit: `f210c8a620014405996333e946d2485230f29ca3`
+- Mudança: assinatura alinhada à coluna indicada pelo formatter e inicializador agregado substituído por atribuições explícitas aos campos de `BranchTransfer`, para eliminar o alinhamento multilinha do retorno.
+
+A consulta inicial de runs para o commit `f210c8a620014405996333e946d2485230f29ca3` ainda não retornou execução; isso pode ser atraso de indexação e não é prova de que o workflow não será acionado. Aguardar e consultar novamente antes de concluir.
+
+Nenhum código de produção/runtime foi integrado; nenhum teste real de dispatch entre blocos PPC foi implementado; nenhum build Android/APK foi produzido.
+
+Local deste registro: repositório `marcuscastrooutlok-web/Project-VeronicaX`, branch `android-arm64`, arquivo `CONTINUATION.md` na raiz.
