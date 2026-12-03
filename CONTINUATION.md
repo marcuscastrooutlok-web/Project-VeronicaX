@@ -1757,3 +1757,20 @@ CI iniciado pelo push:
 Não declarar formatação aprovada nem testes aprovados até o resultado final dessas execuções. A próxima ação é consultar os resultados e, se a formatação passar, seguir para um teste de execução real entre dois blocos PPC. Nenhuma integração de produção ou compilação Android foi iniciada.
 
 Local deste registro: `marcuscastrooutlok-web/Project-VeronicaX`, branch `android-arm64`, arquivo `CONTINUATION.md`.
+
+
+## 2026-12-03 — segunda correção de clang-format no protótipo PPC
+
+A consulta ao workflow Lint & Format Check #18, disparado pelo commit `c90a56e35929f156efa8f25a47c1a9b350995fc1`, mostrou que os ajustes nos testes removeram todas as violações daquele arquivo. Restaram somente duas violações na assinatura de `EvaluateBranchTransfer`, em `include/rex/codegen/ppc/branch_transfer.h`.
+
+A assinatura foi reformatada para manter os primeiros parâmetros na linha da declaração e alinhar a continuação conforme o estilo do repositório. Alteração enviada à branch `test/ppc-interior-branch-targets` do `marcuscastrooutlok-web/rexglue-sdk`:
+- Commit: `e22afe0e03bca59cda7edd8cc2b3f9c60ef17742`.
+
+Estado de validação no momento deste registro:
+- Lint #18: falhou apenas pelas duas posições da assinatura acima; a correção foi enviada em novo commit, mas a execução de CI correspondente ainda não apareceu na consulta.
+- PPC codegen unit tests #8 (run `47206736474`): build ainda em andamento; testes ainda não começaram.
+- Nenhum resultado de teste deve ser declarado aprovado até a conclusão do workflow.
+
+Próxima ação: consultar o CI do commit `e22afe0e03bca59cda7edd8cc2b3f9c60ef17742` e aguardar a conclusão dos testes PPC #8. Se o lint passar, avançar para o teste executável de transferência entre dois blocos; ainda não integrar ao runtime principal nem iniciar compilação Android.
+
+Local deste registro: `marcuscastrooutlok-web/Project-VeronicaX`, branch `android-arm64`, arquivo `CONTINUATION.md`.
