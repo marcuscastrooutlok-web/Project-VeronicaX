@@ -1712,3 +1712,28 @@ PPC interiores, nem integração ao runtime.
 Próximo passo: obter uma execução verificável do workflow de lint/testes do
 SDK e, em seguida, implementar um teste mínimo de execução/dispatch com PC
 PPC explícito antes de integrar a mudança à geração de código.
+
+
+## 2026-12-03 — auditoria dos workflows após os commits de formatação do protótipo PPC
+
+Foi consultado o CI do fork `marcuscastrooutlok-web/rexglue-sdk`, branch `test/ppc-interior-branch-targets`, para o commit `c25c153850ce9c5c910d2d83f965fceddd861f66` (formatação dos testes), além do commit `c2efadf8aa329b167ab1afb1dbea26cbefa9bcf8` (formatação do cabeçalho).
+
+### Resultado real do CI
+
+- Workflow **Lint & Format Check**, execução #16: falhou no passo `clang-format --dry-run --Werror`. O log ainda aponta violações em `include/rex/codegen/ppc/branch_transfer.h` (linhas 27–31) e `tests/unit/codegen/codegen_writer_test.cpp` (linhas 53 e 348–378). Portanto, as correções de formatação anteriores não deixaram os arquivos aprovados pelo formatter usado no CI.
+- Workflow **PPC codegen unit tests**, execução #6: compilação de `unit_tests` passou; a execução CTest terminou com 6 testes falhos entre 219. Os casos identificados no log são testes preexistentes de calendário/FILETIME e escaping de Depfile; não são os testes PPC adicionados.
+- Os testes novos de caracterização do destino interior e do modelo `BranchTransfer` passaram nessa execução. Isso confirma apenas o modelo semântico e a reprodução do defeito atual, não uma transferência executável entre blocos.
+
+### Correção de estado do registro anterior
+
+A atualização anterior mencionava que os arquivos tinham sido formatados, mas isso não equivale a aprovação do CI. O resultado efetivo da execução #16 demonstra que ainda há violações. Não marcar lint nem a suíte completa como aprovados.
+
+### Próxima ação objetiva
+
+1. Aplicar o `clang-format` 20.1.8 exatamente aos dois arquivos indicados e confirmar localmente/por CI que o passo de formato passa.
+2. Separar os 6 testes não relacionados que falham no ambiente Linux do CI e verificar se são regressões ou diferenças de plataforma/timezone; manter explícito que a suíte completa ainda não está verde.
+3. Depois, evoluir o protótipo: substituir o teste que apenas espera a mensagem `Unresolved branch/call` por um teste executável com dois blocos PPC sintéticos e PC explícito, preservando o estado arquitetural. Só integrar ao writer/runtime após esse teste demonstrar a transferência real.
+
+Nenhum código de produção do SDK foi alterado, nenhuma integração ao runtime foi feita e nenhum build Android/APK foi iniciado nesta etapa.
+
+Local deste registro: repositório `marcuscastrooutlok-web/Project-VeronicaX`, branch `android-arm64`, arquivo `CONTINUATION.md` na raiz.
