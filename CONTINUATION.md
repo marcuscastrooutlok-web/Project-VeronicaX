@@ -1800,3 +1800,22 @@ Ajustei o alinhamento dos parâmetros para 48 colunas, conforme a configuração
 Não houve integração ao runtime nem build Android. O próximo passo é consultar o CI desse commit; se o lint passar, separar a investigação das seis falhas de ambiente/testes preexistentes e avançar para um teste executável real de dois blocos PPC.
 
 Local deste registro: `marcuscastrooutlok-web/Project-VeronicaX`, branch `android-arm64`, arquivo `CONTINUATION.md`.
+
+
+## 2026-12-03 — quarta correção de clang-format no protótipo PPC
+
+O log completo do job Format Check do SDK confirmou a versão exata usada no CI: clang-format 20.1.8, instalada a partir de scripts/requirements-dev.txt. No commit 0f7dea753317b29093f962c6101045d6dcb9155b, o formatter ainda apontava três posições no cabeçalho include/rex/codegen/ppc/branch_transfer.h.
+
+Foi aplicada nova organização da assinatura e do inicializador de BranchTransfer:
+- Commit no SDK: 02fe69f7df5ad4de2569ffcd8c3d8969baa8115e.
+- Repositório: marcuscastrooutlok-web/rexglue-sdk.
+- Branch: test/ppc-interior-branch-targets.
+- Arquivo alterado: include/rex/codegen/ppc/branch_transfer.h.
+
+A consulta de execuções associadas ao commit com evento push não retornou workflows. Portanto, a nova formatação ainda não está validada pelo CI. O ambiente local desta sessão também não dispõe de clang-format e não conseguiu instalar o pacote por falta de acesso à rede; não declarar aprovação local.
+
+O teste PPC direcionado havia passado na execução anterior, mas a suíte geral continuava com 6 falhas em 219. Não há ainda execução real de blocos PPC interiores, integração ao writer/runtime ou APK.
+
+Próxima ação: consultar as execuções do evento pull_request para o commit 02fe69f7df5ad4de2569ffcd8c3d8969baa8115e; se não houver workflow associado, verificar a configuração de gatilhos dos workflows e iniciar a validação pelo mecanismo permitido do próprio repositório. Depois do lint, avançar para o teste executável entre dois blocos sintéticos.
+
+Local deste registro: marcuscastrooutlok-web/Project-VeronicaX, branch android-arm64, arquivo CONTINUATION.md na raiz.
