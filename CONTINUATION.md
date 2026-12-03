@@ -1819,3 +1819,22 @@ O teste PPC direcionado havia passado na execução anterior, mas a suíte geral
 Próxima ação: consultar as execuções do evento pull_request para o commit 02fe69f7df5ad4de2569ffcd8c3d8969baa8115e; se não houver workflow associado, verificar a configuração de gatilhos dos workflows e iniciar a validação pelo mecanismo permitido do próprio repositório. Depois do lint, avançar para o teste executável entre dois blocos sintéticos.
 
 Local deste registro: marcuscastrooutlok-web/Project-VeronicaX, branch android-arm64, arquivo CONTINUATION.md na raiz.
+
+
+## 2026-12-03 — habilitado disparo manual do workflow de lint
+
+Foi confirmado que o workflow `.github/workflows/lint.yaml` não tinha o evento `workflow_dispatch`; ele aceitava apenas `pull_request` e `push`. Para permitir uma tentativa de validação manual pelo GitHub Actions, o gatilho foi incluído sem alterar os jobs ou comandos de teste.
+
+Commit:
+- Repositório: `marcuscastrooutlok-web/rexglue-sdk`
+- Branch: `test/ppc-interior-branch-targets`
+- Arquivo: `.github/workflows/lint.yaml`
+- Commit: `24e69ed24884cb616e4c0a8bd3325216b8bdc137`
+
+O workflow de testes PPC já possuía `workflow_dispatch`; não foi alterado nesta etapa. A inclusão do gatilho não significa que os workflows foram executados nem que o lint passou. Também não prova que os pushes anteriores deixaram de disparar por falta desse gatilho: a consulta anterior apenas não encontrou execuções associadas aos SHAs consultados.
+
+Próximo passo verificável: abrir GitHub Actions no fork, selecionar a branch `test/ppc-interior-branch-targets` e tentar executar manualmente os workflows **Lint & Format Check** e **PPC codegen unit tests**, se o GitHub disponibilizar a opção para essa branch. Registrar os IDs e resultados reais antes de alterar o modelo PPC.
+
+Nenhum código de produção do SDK foi alterado; nenhum teste de execução real entre blocos PPC foi implementado; nenhum build Android ou APK foi produzido.
+
+Local deste registro: repositório `marcuscastrooutlok-web/Project-VeronicaX`, branch `android-arm64`, arquivo `CONTINUATION.md` na raiz.
