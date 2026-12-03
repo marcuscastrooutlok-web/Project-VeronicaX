@@ -1637,3 +1637,34 @@ Não implementar fusão de nós nem `goto` cross-function. Manter dispatcher por
 Somente inspeção de código; nenhum arquivo de produção do SDK, configuração do jogo ou workflow Android foi alterado. Nenhum APK foi gerado. Os testes PPC continuam sendo caracterizações do bug atual.
 
 Local deste registro: repositório `marcuscastrooutlok-web/Project-VeronicaX`, branch `android-arm64`, arquivo `CONTINUATION.md` na raiz.
+
+## 2026-12-03 — análise dos builders e fronteiras seguras de dispatch
+
+Inspecionados no fork `marcuscastrooutlok-web/rexglue-sdk`, branch `test/ppc-interior-branch-targets`, sobre o SDK pinado `bd833a2a`: `src/codegen/builders/control_flow.cpp`, `src/codegen/builders/context.cpp`, `src/codegen/builders/builder_context.h`, `src/codegen/function_graph.cpp` e `src/codegen/ppc/instruction.cpp`.
+
+### Fluxo de controle confirmado
+
+- `build_b()` emite `goto` para label interno; para destino Function/Import emite chamada e `return`; para Unknown fora do range da função também emite chamada e `return`. Esse fallback é o defeito semântico central para `b` LK=0: branch sem link está sendo modelado como tail-call.
+- `emit_conditional_branch()` emite `goto` local para InternalLabel; para Function/Import gera chamada condicional seguida de `return`; para Unknown gera `REX_FATAL` apenas quando a condição é tomada. Portanto, o destino interior externo também não tem caminho de continuação.
+- `build_bl()` grava `LR = base + 4` (exceto `skipLr`) e chama o destino; `blr` retorna da função C++ atual. `bctr` com jump table pode fazer `goto` local ou chamada/retorno; sem tabela usa chamada indireta seguida de retorno. `bctrl` grava LR e chama indiretamente; `bnectr` faz chamada condicional e retorna.
+- `bdz`/`bdnz` e variantes delegam a `emitBranchWithBoundsCheck`; os builders de `bdzlr`/`bdnzlr` podem retornar conforme CTR. O suporte de dispatcher não pode cobrir somente `b` e `bc` ignorando branches por CTR/LR e indiretos.
+
+### Estado que hoje vive fora do PPCContext
+
+- `FunctionNode::emitCpp()` cria um único `CSRState` para o corpo emitido; ele é atualizado por builders e redefinido para `Unknown` ao emitir labels. Esse estado controla emissões de mudança de flush mode no FPSCR.
+- `RecompilerLocalVariables` coleta variáveis C++ locais para GPR/FPR/VMX/CR/CTR/XER/reservation. A configuração padrão mantém várias flags de localização desativadas, mas o SDK permite ativá-las. `localizeNonVolatiles()` ainda depende de `fn.sharesRegisters()` para preservar o contrato de SEH funclets.
+- Os helpers `temp()`, `v_temp()`, `env()` e `ea()` declaram temporários locais (`PPCRegister`, `PPCVRegister`, `PPCContext` e `uint32_t`). `setjmp` salva `ctx` em `env`, usa `temp` e pode restaurar o contexto após `longjmp`.
+- `emit_function_call()` tem tratamento específico para funções `sharesRegisters()`: copia registradores não voláteis localizados para `ctx` antes do funclet e os recupera depois. Um salto de bloco não pode ser tratado como chamada genérica sem preservar essa regra.
+- Mid-asm hooks podem produzir `return` ou `goto` para endereços configurados. SEH envolve o corpo gerado em `SEH_TRY/SEH_CATCH_ALL`, executa handlers `__finally` e helpers de restauração antes de relançar a exceção.
+
+### Implicação para o protótipo
+
+Um dispatcher por PC não pode simplesmente cortar o corpo em cada branch e retornar o PC: precisa definir persistência dos registradores localizados, temporários usados após o ponto de saída, `CSRState`, semântica setjmp/longjmp, hooks e escopo SEH. A alternativa mais segura para um primeiro protótipo é manter o estado arquitetural no `PPCContext` e impedir/localizar explicitamente apenas valores transitórios que cruzem fronteiras; porém isso exige análise de liveness/temporários e ainda não está implementado nem validado.
+
+Não há evidência suficiente para afirmar que um dispatcher genérico por bloco seja um patch pequeno. O próximo recorte técnico deve ser um protótipo isolado de transferência `b` LK=0 e `bc` entre dois blocos sintéticos, com PC de continuação explícito e configuração de registradores locais desativada inicialmente; em seguida ampliar os testes para calls, LR/CTR, jump tables, hooks, setjmp/longjmp e SEH antes de integrar no writer/runtime.
+
+### Estado
+
+Somente inspeção; nenhum código de produção, configuração do jogo ou workflow Android foi alterado. Nenhum APK foi gerado. O bloqueio de codegen permanece aberto.
+
+Local deste registro: repositório `marcuscastrooutlok-web/Project-VeronicaX`, branch `android-arm64`, arquivo `CONTINUATION.md` na raiz.
