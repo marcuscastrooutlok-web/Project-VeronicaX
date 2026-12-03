@@ -1789,3 +1789,14 @@ Para corrigir a única violação de formatação restante, a assinatura de `Eva
 Interpretação: o modelo isolado de transferência já passa seus testes direcionados, mas a suíte geral não está verde e ainda não existe teste de execução real de um bloco PPC interior conectado a outro bloco gerado. Não integrar ao runtime nem iniciar build Android nesta etapa.
 
 Local deste registro: `marcuscastrooutlok-web/Project-VeronicaX`, branch `android-arm64`, arquivo `CONTINUATION.md`.
+
+
+## 2026-12-03 — terceiro ajuste de formatação PPC
+
+O CI do commit `b5bd09189daeb01e5c91b78c8f6ad2fa82ed3d08` confirmou que o lint ainda apontava três posições na continuação da assinatura de `EvaluateBranchTransfer` em `include/rex/codegen/ppc/branch_transfer.h`. O teste direcionado `PPC branch transfer model preserves b and bc semantics` continuou passando; a compilação de `unit_tests` também passou, mas a execução da suíte permaneceu com 6 falhas preexistentes em `core/chrono_test.cpp` e `codegen/output_stamp_test.cpp` (213/219 aprovados).
+
+Ajustei o alinhamento dos parâmetros para 48 colunas, conforme a configuração `.clang-format` (BasedOnStyle Google, AlignAfterOpenBracket: Align). Commit enviado à branch `test/ppc-interior-branch-targets`: `0f7dea753317b29093f962c6101045d6dcb9155b`. No momento do registro, os workflows para esse commit ainda não aparecem na consulta; lint e testes continuam pendentes de confirmação.
+
+Não houve integração ao runtime nem build Android. O próximo passo é consultar o CI desse commit; se o lint passar, separar a investigação das seis falhas de ambiente/testes preexistentes e avançar para um teste executável real de dois blocos PPC.
+
+Local deste registro: `marcuscastrooutlok-web/Project-VeronicaX`, branch `android-arm64`, arquivo `CONTINUATION.md`.
