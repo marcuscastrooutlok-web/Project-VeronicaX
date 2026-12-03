@@ -1689,3 +1689,26 @@ Commits no SDK:
 Nenhum build Android foi iniciado. A validação CI destes novos testes ainda precisa ser confirmada.
 
 Local deste registro: repositório marcuscastrooutlok-web/Project-VeronicaX, branch android-arm64, arquivo CONTINUATION.md na raiz.
+
+
+## Atualização — protótipo PPC (2026-12-03)
+
+No fork `marcuscastrooutlok-web/rexglue-sdk`, branch
+`test/ppc-interior-branch-targets`, foram ajustadas a formatação do
+cabeçalho `include/rex/codegen/ppc/branch_transfer.h` e do teste
+`tests/unit/codegen/codegen_writer_test.cpp`, após o lint anterior apontar
+falhas de clang-format.
+
+Commits:
+- `c2efadf8aa329b167ab1afb1dbea26cbefa9bcf8` — formatação do cabeçalho.
+- `c25c153850ce9c5c910d2d83f965fceddd861f66` — formatação dos testes.
+
+O resultado do CI para esses commits ainda não foi confirmado. A consulta
+por execuções associadas ao commit final não retornou runs de evento push.
+Portanto, não declarar o lint aprovado. Os testes PPC continuam sendo apenas
+o modelo semântico isolado; ainda não existe execução/dispatch real de blocos
+PPC interiores, nem integração ao runtime.
+
+Próximo passo: obter uma execução verificável do workflow de lint/testes do
+SDK e, em seguida, implementar um teste mínimo de execução/dispatch com PC
+PPC explícito antes de integrar a mudança à geração de código.
