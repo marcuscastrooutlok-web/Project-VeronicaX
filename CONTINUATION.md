@@ -1860,3 +1860,35 @@ A consulta inicial de runs para o commit `f210c8a620014405996333e946d2485230f29c
 Nenhum código de produção/runtime foi integrado; nenhum teste real de dispatch entre blocos PPC foi implementado; nenhum build Android/APK foi produzido.
 
 Local deste registro: repositório `marcuscastrooutlok-web/Project-VeronicaX`, branch `android-arm64`, arquivo `CONTINUATION.md` na raiz.
+
+
+
+## 2026-12-03 — confirmação dos workflows após o commit f210c8a
+
+Consulta concluída no repositório `marcuscastrooutlok-web/rexglue-sdk`, branch `test/ppc-interior-branch-targets`, para o commit `f210c8a620014405996333e946d2485230f29ca3`.
+
+### Resultados confirmados
+
+- **PPC codegen unit tests #14**, run `47227925620`: falhou.
+  - A compilação do executável `unit_tests` passou.
+  - O CTest executou 219 entradas; informou 97% e 6 falhas.
+  - Cinco testes executados falharam: quatro casos de calendário/FILETIME em `tests/unit/core/chrono_test.cpp` (linhas 102, 148, 239 e 248) e o teste de escaping de Depfile em `tests/unit/codegen/output_stamp_test.cpp` (linha 216).
+  - A entrada `ppc_tests_NOT_BUILT-b12d07c` foi marcada `Not Run`, indicando que o alvo separado de testes PPC não foi construído nessa configuração.
+  - O teste isolado do modelo PPC, já presente na suíte unitária, não aparece entre os testes falhos. Isso não valida dispatch real entre blocos.
+- **Lint & Format Check #24**, run `47227925784`: falhou no passo `Check C/C++ formatting`.
+  - O log confirma clang-format 20.1.8.
+  - A única violação apontada neste run é `include/rex/codegen/ppc/branch_transfer.h:27:49`.
+  - Os testes PPC e lint ainda não estão aprovados.
+
+### Interpretação e próxima ação
+
+A compilação C++ dos testes passa, mas a suíte geral permanece bloqueada por falhas de calendário/FILETIME e Depfile, e o alvo PPC separado não foi construído. A correção de formatação do cabeçalho ainda não corresponde ao formato esperado pelo clang-format 20.1.8; não aplicar novo alinhamento por tentativa. O próximo passo é obter a saída formatada exata pelo clang-format 20.1.8 para esse cabeçalho, aplicar somente essa formatação e reexecutar o lint. Em paralelo, inspecionar as asserções e o ambiente dos cinco testes falhos, sem alterar código não relacionado até determinar a causa.
+
+Commits e workflows:
+- SDK commit validado: `f210c8a620014405996333e946d2485230f29ca3`.
+- Lint #24: `47227925784`.
+- PPC tests #14: `47227925620`.
+
+Nenhuma integração ao FunctionNode, writer ou runtime foi realizada. Nenhum build Android ou APK foi produzido.
+
+Local deste registro: repositório `marcuscastrooutlok-web/Project-VeronicaX`, branch `android-arm64`, arquivo `CONTINUATION.md` na raiz.
