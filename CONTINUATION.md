@@ -1953,3 +1953,19 @@ Inspecionados diretamente no fork `marcuscastrooutlok-web/rexglue-sdk`, branch `
 4. Depois, repetir os workflows e avançar para um teste de dispatch executável entre blocos PPC somente com lint e validação pertinentes resolvidos.
 
 Local deste registro: repositório `marcuscastrooutlok-web/Project-VeronicaX`, branch `android-arm64`, arquivo `CONTINUATION.md` na raiz.
+
+
+## 2026-12-03 — correção do teste de escaping do Depfile
+
+No fork `marcuscastrooutlok-web/rexglue-sdk`, branch `test/ppc-interior-branch-targets`, foi corrigido somente o teste `tests/unit/codegen/output_stamp_test.cpp`:
+- Antes, os literais C++ usavam `"has\ space.toml"` e `"hash\#.toml"`, que não codificam uma barra invertida literal.
+- Agora usam `"has\\ space.toml"` e `"hash\\#.toml"`, para procurar corretamente o escaping emitido por `EscapeDepfilePath()`.
+- Commit: `dbba056efa6c37bb21ba65f07ad3855f601bb676`.
+
+Validação CI: as consultas de workflows associadas ao SHA para eventos `push`, `pull_request` e `workflow_dispatch` não retornaram execuções. Portanto, a correção está commitada, mas **ainda não foi validada por CI**. Não declarar o teste Depfile aprovado.
+
+Não foi alterado o código de produção de escaping. A análise de FILETIME continua em aberto: `system_clock::time_point` em nanossegundos não representa o ano 1601 no ambiente Linux de 64 bits; é necessário revisar os consumidores e escolher uma representação segura antes de modificar a API.
+
+Próxima ação: confirmar que o teste Depfile corrigido compila e passa no CI; em seguida projetar a conversão de calendário diretamente em FILETIME/100 ns, evitando depender de `system_clock` para datas anteriores ao seu intervalo representável. A formatação do cabeçalho PPC e as falhas de CI anteriores permanecem pendentes.
+
+Local deste registro: repositório `marcuscastrooutlok-web/Project-VeronicaX`, branch `android-arm64`, arquivo `CONTINUATION.md` na raiz.
