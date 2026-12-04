@@ -1892,3 +1892,24 @@ Commits e workflows:
 Nenhuma integração ao FunctionNode, writer ou runtime foi realizada. Nenhum build Android ou APK foi produzido.
 
 Local deste registro: repositório `marcuscastrooutlok-web/Project-VeronicaX`, branch `android-arm64`, arquivo `CONTINUATION.md` na raiz.
+
+
+## 2026-12-03 — detalhamento das falhas da suíte PPC #14
+
+A leitura das mensagens completas do CTest #14 (`47227925620`) refinou o diagnóstico anterior:
+
+- Quatro falhas de calendário/FILETIME compartilham comportamento de conversão incorreto no limite do epoch NT (1601). Em `chrono_test.cpp`, o teste de decomposição do epoch NT obteve ano 2185/mês 7 em vez de 1601/1; as conversões envolvendo FILETIME zero produziram valores próximos de `0x028f5c28f5c28f5c` ou `0x028f5c28f5c279d0`, em vez de zero. Os testes envolvidos são:
+  - `from_sys then to_sys round-trips for whole-second values` (linha 102; falha na asserção 109).
+  - `calendar decomposition: NT epoch (1601-01-01)` (linha 148; falhas nas asserções 150 em diante).
+  - `calendar recomposition: known dates produce correct FILETIMEs` (linha 239; falha na asserção 240).
+  - `calendar recomposition: decompose then recompose round-trips` (linha 248; falha na asserção 253).
+- O teste Depfile falha nas duas verificações de escaping de espaço e `#` em `output_stamp_test.cpp:227-228`; os nomes escapados esperados não aparecem no conteúdo gerado.
+- O log também mostra que o teste PPC de modelo semântico continua passando, mas a entrada de CTest `ppc_tests_NOT_BUILT-b12d07c` está `Not Run`. Assim, não houve execução do alvo PPC separado nesse workflow.
+
+### Próxima ação técnica delimitada
+
+Antes de alterar qualquer código, buscar no SDK a implementação real de `WinSystemClock::from_sys/to_sys` e `WriteDepfile`, inspecionar os tipos/durações e reproduzir o problema com os mesmos valores do log. A evidência atual sugere defeitos de conversão/overflow no epoch NT e de escaping no gerador de depfile, mas ainda não identifica a causa exata; não aplicar correções presumidas. Para o lint, a única violação segue sendo a assinatura de `EvaluateBranchTransfer` na linha 27 do cabeçalho. O ambiente local desta sessão não possui clang-format, portanto a correção deve usar o formatter 20.1.8 em execução verificável do CI ou um ambiente que tenha exatamente essa versão.
+
+Nenhum arquivo de produção foi alterado nesta etapa. Nenhuma integração PPC ao runtime nem build Android/APK foi realizada.
+
+Local deste registro: `marcuscastrooutlok-web/Project-VeronicaX`, branch `android-arm64`, arquivo `CONTINUATION.md`.
