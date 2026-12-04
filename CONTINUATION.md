@@ -2317,3 +2317,44 @@ Criar primeiro um teste de codegen que:
 Antes de implementar o teste, inspecionar a estrutura das fixtures de `tests/unit/codegen/codegen_writer_test.cpp` para reutilizar o harness existente. Nenhum código de produção foi alterado; nenhum workflow foi disparado; nenhum APK foi produzido. A branch `save-state-frame-prototype` permanece intocada.
 
 Local deste registro: repositório `marcuscastrooutlok-web/Project-VeronicaX`, branch `android-arm64`, arquivo `CONTINUATION.md` na raiz.
+
+
+## 2026-12-04 — fixture de codegen e plano de teste para entradas de continuação PPC
+
+SDK inspecionado: `marcuscastrooutlok-web/rexglue-sdk`, branch `test/ppc-interior-branch-targets`.
+
+### Fixture existente confirmado
+
+Arquivo: `tests/unit/codegen/codegen_writer_test.cpp`.
+
+- O arquivo já inclui `rex/codegen/test_support.h`, `CodegenContext`, `CodegenWriter` e um `TestModule` com binário PPC sintético.
+- `InteriorBranchFixture` cria um módulo de três instruções em big-endian: uma instrução de branch na função de origem, um `blr` na entrada da função-alvo e outro `blr` no endereço interior.
+- O fixture registra duas funções distintas no grafo: origem em `0x82000000` com 4 bytes e alvo em `0x82000004` com 8 bytes. O destino do branch é `0x82000008`, isto é, a segunda instrução da função-alvo.
+- Os testes existentes executam `CodegenWriter::write(true)` e confirmam que tanto `b` quanto `bc` para esse endereço são emitidos como unresolved. O teste do modelo isolado também cobre fallthrough, transferência e atualização de LR.
+- O harness já é suficiente para reproduzir a falha no nível do writer; não é necessário criar outro módulo fake ou outra infraestrutura de teste.
+
+### O que a fixture ainda não prova
+
+- Não testa duas entradas host para uma mesma função guest.
+- Não testa emissão começando em um bloco/endereço interior.
+- Não verifica se registradores definidos antes do destino são preservados no mesmo `PPCContext`.
+- Não executa o dispatcher/runtime nem comprova que o endereço interior foi registrado na tabela de funções.
+- Portanto, substituir apenas a expectativa de unresolved por uma expectativa de sucesso seria prematuro.
+
+### Plano de teste incremental aprovado pela inspeção
+
+1. Manter os dois testes atuais como regressão enquanto o novo caminho não estiver implementado.
+2. Adicionar teste de emissão de continuação usando o mesmo `TestModule`/fixture, com instruções sintéticas que leiam e escrevam registradores guest antes e depois do endereço-alvo.
+3. Gerar a entrada normal e a continuação a partir do endereço interior; verificar que a continuação não contém instruções anteriores ao alvo.
+4. Na configuração de continuação, manter desligadas todas as opções de localização de registradores guest: `nonArgumentRegistersAsLocalVariables`, `nonVolatileRegistersAsLocalVariables`, `crRegistersAsLocalVariables`, `ctrAsLocalVariable`, `xerAsLocalVariable` e `reservedRegisterAsLocalVariable`. As referências arquiteturais esperadas devem ser feitas por `ctx`; temporários `temp`, `vTemp`, `env` e `ea` podem continuar locais.
+5. Incluir cobertura para GPR, FPR, VMX, CR, LR, CTR, XER, reservation e estado especial FPSCR/VSCR. Verificar especificamente se cada builder relevante grava o estado especial no contexto antes de permitir a troca de entrada.
+6. Só depois do teste de geração passar, adicionar teste de registro/execução no dispatcher: o endereço guest interior deve mapear para a função host de continuação e executar com o mesmo `PPCContext` e `base` alinhado.
+7. Preservar casos de branch condicional não tomado, branch tomado, LK=0 e LK=1; depois estender para jump tables/indirect branches.
+
+### Decisão desta etapa
+
+A próxima alteração de código deve ser um teste de geração focado em entrada alternativa e estado context-backed, não uma mudança em `classifyTarget()` nem um patch direto no dispatcher. O harness existente é adequado para a parte de writer; o teste de dispatcher deve usar a infraestrutura runtime própria, sem simular a tabela com mocks que não reproduzam `FunctionDispatcher::Execute`.
+
+Nenhum arquivo do SDK foi alterado nesta etapa. Nenhum workflow foi disparado e nenhum APK foi produzido. A branch `save-state-frame-prototype` permanece intocada.
+
+Local deste registro: repositório `marcuscastrooutlok-web/Project-VeronicaX`, branch `android-arm64`, arquivo `CONTINUATION.md` na raiz.
