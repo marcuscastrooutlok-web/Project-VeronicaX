@@ -1913,3 +1913,43 @@ Antes de alterar qualquer código, buscar no SDK a implementação real de `WinS
 Nenhum arquivo de produção foi alterado nesta etapa. Nenhuma integração PPC ao runtime nem build Android/APK foi realizada.
 
 Local deste registro: `marcuscastrooutlok-web/Project-VeronicaX`, branch `android-arm64`, arquivo `CONTINUATION.md`.
+
+
+
+## 2026-12-03 — inspeção das falhas de chrono e Depfile no SDK
+
+Inspecionados diretamente no fork `marcuscastrooutlok-web/rexglue-sdk`, branch `test/ppc-interior-branch-targets`:
+- `include/rex/chrono/chrono.h`
+- `include/rex/codegen/output_stamp.h`
+- `src/codegen/output_stamp.cpp`
+- `tests/unit/core/chrono_test.cpp`
+- `tests/unit/codegen/output_stamp_test.cpp`
+- `.clang-format`
+
+### Achados confirmados
+
+**FILETIME / system_clock**
+- `NtSystemClock::unix_epoch_delta()` retorna corretamente o deslocamento negativo entre 1970 e 1601; o teste de caracterização também espera explicitamente esse sinal.
+- `to_sys()` converte o time_point de 100 ns diretamente para `std::chrono::system_clock::duration`; `from_sys()` faz a conversão inversa.
+- Em plataformas Linux onde `system_clock::duration` usa nanossegundos assinados de 64 bits, datas anteriores a aproximadamente 1677 não cabem no intervalo representável. Converter o deslocamento de 1601 para nanossegundos pode transbordar. Isso explica o valor corrompido observado no CI.
+- Portanto, não basta inverter o sinal do delta. A API que retorna `std::chrono::system_clock::time_point` não consegue representar 1601 nesse ambiente; será necessário decidir uma representação/conversão compatível (ou revisar a expectativa dos testes e o consumidor) antes de uma correção segura.
+- Não foi alterado o código de produção nem os testes chrono.
+
+**Depfile**
+- `EscapeDepfilePath()` em `src/codegen/output_stamp.cpp` adiciona barra invertida antes de espaço e `#`.
+- Em `tests/unit/codegen/output_stamp_test.cpp`, o teste contém literais C++ `"has\ space.toml"` e `"hash\#.toml"` com uma única barra no fonte; essas sequências não representam strings com barra invertida literal. Para procurar as barras geradas, os literais precisam usar `"has\\ space.toml"` e `"hash\\#.toml"`.
+- Isso identifica um defeito no teste de escaping, mas ainda é necessário validar as regras completas de escaping Make (incluindo cifrão e barras invertidas) antes de modificar produção.
+
+### Estado
+- Nenhuma correção foi enviada ao SDK nesta etapa.
+- Lint continua bloqueado pela formatação em `include/rex/codegen/ppc/branch_transfer.h:27`, conforme Lint #24.
+- A suíte geral continua falhando nos casos de chrono e Depfile; o teste PPC de modelo semântico não demonstra dispatch real.
+- Nenhuma integração ao FunctionNode/writer/runtime foi realizada; nenhum build Android/APK foi produzido.
+
+### Próximas ações
+1. Avaliar uma representação FILETIME que preserve o intervalo desde 1601 sem depender de `system_clock` em nanossegundos; revisar os consumidores que exigem `system_clock::time_point`.
+2. Corrigir primeiro os literais do teste Depfile e acrescentar casos para cifrão e barra invertida; só alterar `EscapeDepfilePath()` se esses testes demonstrarem uma falha real de Make escaping.
+3. Executar clang-format 20.1.8 pelo CI para obter a formatação exata do cabeçalho PPC, sem novos palpites de alinhamento.
+4. Depois, repetir os workflows e avançar para um teste de dispatch executável entre blocos PPC somente com lint e validação pertinentes resolvidos.
+
+Local deste registro: repositório `marcuscastrooutlok-web/Project-VeronicaX`, branch `android-arm64`, arquivo `CONTINUATION.md` na raiz.
