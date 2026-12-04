@@ -2455,3 +2455,39 @@ Não aplicar um patch textual parcial ao laço atual. O primeiro patch de produ�
 - A branch `save-state-frame-prototype` não foi acessada.
 
 Local deste registro: repositório `marcuscastrooutlok-web/Project-VeronicaX`, branch `android-arm64`, arquivo `CONTINUATION.md` na raiz.
+
+
+## 2026-12-04 — confirmação dos pontos de entrada dos builders e da emissão
+
+SDK: `marcuscastrooutlok-web/rexglue-sdk`, branch `test/ppc-interior-branch-targets`, HEAD de referência `707a79ff94657ac1633a9d36411eee82db5f62d1`.
+
+### Arquivos inspecionados nesta etapa
+
+- `include/rex/codegen/function_node.h`
+- `include/rex/codegen/codegen_context.h`
+- `include/rex/codegen/function_graph.h`
+- `include/rex/codegen/code_emitter.h`
+- `src/codegen/function_graph.cpp`
+- `src/codegen/builders/builder_context.h`
+- `src/codegen/builders/context.cpp`
+- `src/codegen/codegen_writer.cpp`
+- `tests/unit/codegen/codegen_writer_test.cpp`
+
+### Constatações adicionais
+
+- A API pública de emissão continua sendo apenas `FunctionNode::emitCpp(const EmitContext&)`; não existe overload para intervalo, endereço inicial ou modo de continuação.
+- `CodegenWriter` monta a lista de funções a partir dos nós do `FunctionGraph` e emite uma definição por nó. Não há no writer um registro de entradas alternativas pertencentes a uma função existente.
+- Os acessores dos builders consultam diretamente os seis flags de localização em `emitCtx.config`; não existe atualmente um override por chamada de emissão.
+- `BuilderContext` usa também o estado de localização para sincronização de registradores ao chamar SEH funclets. O modo context-backed precisa evitar tanto a criação de locais quanto os caminhos de sincronização que presumem locais ativos.
+- `FunctionNode::emitCpp` tem dois passes: coleta labels/declarações de hooks e emissão de instruções. O segundo passe mantém estado de jump table, CSR, labels já emitidos, status de recompilação e variáveis locais.
+- O harness `InteriorBranchFixture` cobre o writer e confirma os casos unresolved, mas não é ainda um teste de emissão alternativa; não alterar essas expectativas antes da implementação.
+
+### Limite para o próximo patch
+
+A estrutura `EmitContext` usada pelo método não está declarada nos headers inicialmente esperados; ela precisa ser localizada na árvore exata da branch antes de alterar assinaturas. Não introduzir uma estrutura de opções presumindo seus membros ou dependências. O patch deve primeiro localizar a definição real de `EmitContext`, então adicionar opções explícitas sem mudar a semântica da emissão padrão. Em seguida, fazer os builders consumirem o modo context-backed e criar teste de saída gerada.
+
+### Resultado desta etapa
+
+Nenhum arquivo de produção do SDK foi alterado e nenhum workflow foi iniciado. O HEAD do SDK permanece `707a79ff94657ac1633a9d36411eee82db5f62d1`; os testes de branches interiores continuam intactos. Nenhum APK foi produzido. A branch `save-state-frame-prototype` permanece intocada.
+
+Local deste registro: repositório `marcuscastrooutlok-web/Project-VeronicaX`, branch `android-arm64`, arquivo `CONTINUATION.md` na raiz.
