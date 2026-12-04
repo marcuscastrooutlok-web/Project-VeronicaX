@@ -2062,3 +2062,14 @@ Foi adicionado temporariamente ao workflow .github/workflows/lint.yaml um passo 
 5. Nenhum APK Android foi produzido.
 
 Local deste registro: repositório marcuscastrooutlok-web/Project-VeronicaX, branch android-arm64, arquivo CONTINUATION.md na raiz.
+
+
+## 2026-12-04 — verificação adicional do workflow de diagnóstico
+
+- O commit 266ef6444f8e101063d39534bf4c6d82ccb37564 está presente no branch test/ppc-interior-branch-targets; o arquivo .github/workflows/lint.yaml contém o passo temporário que imprime o diff produzido por clang-format 20.1.8.
+- A consulta ao histórico de Actions do repositório não mostrou nenhuma execução associada a esse commit. Portanto, o diff formatado ainda não foi obtido e não se deve afirmar que a formatação foi corrigida.
+- A listagem de ferramentas GitHub disponíveis nesta sessão não oferece ação de workflow_dispatch; também não foi feita tentativa de criar PR artificial apenas para disparar CI.
+- A bateria geral pós-FILETIME já mostrou que os quatro testes chrono passaram, mas a entrada ppc_tests_NOT_BUILT continua sem execução. O alvo PPC dedicado permanece sem validação.
+- Próxima ação segura: usar um evento de PR legítimo para validar o branch, ou aplicar clang-format localmente no ambiente que disponha da versão 20.1.8; depois remover o passo temporário de preview e garantir que o workflow construa explicitamente ppc_tests.
+
+Local deste registro: repositório marcuscastrooutlok-web/Project-VeronicaX, branch android-arm64, arquivo CONTINUATION.md na raiz.
