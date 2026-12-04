@@ -2073,3 +2073,38 @@ Local deste registro: repositório marcuscastrooutlok-web/Project-VeronicaX, bra
 - Próxima ação segura: usar um evento de PR legítimo para validar o branch, ou aplicar clang-format localmente no ambiente que disponha da versão 20.1.8; depois remover o passo temporário de preview e garantir que o workflow construa explicitamente ppc_tests.
 
 Local deste registro: repositório marcuscastrooutlok-web/Project-VeronicaX, branch android-arm64, arquivo CONTINUATION.md na raiz.
+
+
+## 2026-12-04 — resultado do CI #30 e correção da configuração PPC
+
+Repositório SDK: `marcuscastrooutlok-web/rexglue-sdk`, branch `test/ppc-interior-branch-targets`.
+
+### Execuções verificadas no commit de diagnóstico `266ef6444f8e101063d39534bf4c6d82ccb37564`
+
+- Lint & Format Check #30, run `47242737618`: terminou com sucesso, mas a validação de formatação desse run **não é considerada válida para os dois arquivos alterados**, pois o passo temporário executou `clang-format -i` antes do `--dry-run`, modificando a cópia do checkout durante o job.
+- O diff real do clang-format 20.1.8 foi obtido no log:
+  - `include/rex/chrono/chrono.h`: unir a expressão `since_unix_epoch` em duas linhas conforme o formatter.
+  - `include/rex/codegen/ppc/branch_transfer.h`: assinatura `EvaluateBranchTransfer` deve quebrar após `link,` e alinhar os parâmetros seguintes na coluna indicada pelo diff.
+- PPC codegen unit tests #20, run `47242737448`: compilação de `unit_tests` passou; 218 testes executáveis passaram (incluindo os quatro testes FILETIME e o teste de modelo semântico PPC). A única falha CTest foi `ppc_tests_NOT_BUILT-b12d07c`, porque o workflow não construía o executável PPC dedicado.
+
+### Alterações realizadas no SDK
+
+Todos os commits abaixo estão no branch `test/ppc-interior-branch-targets`:
+
+1. `include/rex/codegen/ppc/branch_transfer.h` — aplicado o alinhamento exato indicado pelo clang-format 20.1.8. Commit `efb17e5d2c2789aae1486d3e20bbc7441f17c0ab`.
+2. `include/rex/chrono/chrono.h` — aplicado o diff exato de formatação. Commit `22bac0f1b4a43ecf049ec5c956f65103b91021bc`.
+3. `.github/workflows/lint.yaml` — removido o passo temporário de preview/autoformatação, para que o lint valide os arquivos versionados sem modificá-los antes do `--dry-run`. Commit `99643264153ae69f1fd272be08135bb82b1202f6`.
+4. `.github/workflows/ppc-codegen-unit-tests.yml` — etapa de build alterada para compilar os alvos `unit_tests` e `ppc_tests`. Commit `707a79ff94657ac1633a9d36411eee82db5f62d1`.
+
+### Estado de execução e bloqueios
+
+- A consulta de Actions para o SHA final `707a79ff94657ac1633a9d36411eee82db5f62d1`, evento `push`, retornou zero execuções até esta atualização. Portanto, as alterações de formatação e a nova compilação do alvo PPC ainda **não foram validadas por CI**.
+- O lint #30 não deve ser tratado como aprovação definitiva porque o passo temporário formatava os dois arquivos antes do teste.
+- A suíte geral confirmou as correções FILETIME; o alvo PPC dedicado ainda não foi construído/executado.
+- Não houve integração do protótipo a `FunctionNode`, writer ou runtime. Nenhum APK Android foi produzido.
+
+### Próxima ação
+
+Verificar se o commit final recebe execução de CI por um evento legítimo do GitHub. Se não receber, usar um PR real de validação do branch (sem merge automático) ou outro mecanismo autorizado para disparar os workflows. Depois, conferir lint sem autoformatação e a execução efetiva de `ppc_tests`; não avançar para integração runtime/Android antes disso.
+
+Local deste registro: repositório `marcuscastrooutlok-web/Project-VeronicaX`, branch `android-arm64`, arquivo `CONTINUATION.md` na raiz.
