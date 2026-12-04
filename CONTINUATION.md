@@ -1969,3 +1969,32 @@ Não foi alterado o código de produção de escaping. A análise de FILETIME co
 Próxima ação: confirmar que o teste Depfile corrigido compila e passa no CI; em seguida projetar a conversão de calendário diretamente em FILETIME/100 ns, evitando depender de `system_clock` para datas anteriores ao seu intervalo representável. A formatação do cabeçalho PPC e as falhas de CI anteriores permanecem pendentes.
 
 Local deste registro: repositório `marcuscastrooutlok-web/Project-VeronicaX`, branch `android-arm64`, arquivo `CONTINUATION.md` na raiz.
+
+
+## 2026-12-04 — CI após o commit dbba056 (Depfile e validação PPC)
+
+Consulta concluída no repositório `marcuscastrooutlok-web/rexglue-sdk`, branch `test/ppc-interior-branch-targets`, para o commit `dbba056efa6c37bb21ba65f07ad3855f601bb676`.
+
+### Resultados confirmados
+
+- **Lint & Format Check #25**, run `47234555024`, job `144710085312`: falhou em `Check C/C++ formatting`.
+  - O log confirma clang-format 20.1.8.
+  - A única violação continua em `include/rex/codegen/ppc/branch_transfer.h:27:49`, na continuação da assinatura de `EvaluateBranchTransfer`.
+  - O teste `output_stamp_test.cpp` não foi apontado pelo lint.
+- **PPC codegen unit tests #15**, run `47234555015`, job `144710084821`: compilação de `unit_tests` passou; execução CTest terminou com falha.
+  - 219 entradas CTest; 98% reportado; 5 entradas falharam, contando uma entrada `Not Run`.
+  - O teste Depfile corrigido não aparece mais entre as falhas: a correção dos literais em `dbba056` resolveu esse caso na execução observada.
+  - Permanecem quatro testes falhos em `tests/unit/core/chrono_test.cpp`: conversão round-trip de `system_clock` (linha 109), decomposição do epoch NT 1601 (linhas 150–157), recomposição de datas/FILETIME (linha 240) e round-trip de decomposição/recomposição (linha 253).
+  - A entrada `ppc_tests_NOT_BUILT-b12d07c` continua `Not Run`; o alvo separado `ppc_tests` não foi construído nessa configuração.
+  - O executável de testes compilou com sucesso, mas a suíte não está verde.
+- O teste isolado do modelo semântico PPC não foi listado como falho; isso não valida transferência/dispatch real entre blocos internos.
+
+### Diagnóstico e próximos passos
+
+1. O ajuste do teste Depfile está validado pelo CI desta execução; não alterar `EscapeDepfilePath()` sem evidência nova.
+2. As quatro falhas restantes concentram-se no intervalo de datas FILETIME/epoch NT. A inspeção anterior já mostrou que `system_clock` em nanossegundos assinados não representa 1601; revisar primeiro os consumidores de `WinSystemClock::to_sys/from_sys` e o uso em `xboxkrnl_rtl.cpp`, antes de mudar API ou testes.
+3. O lint ainda exige a formatação exata de clang-format 20.1.8 para a assinatura em `branch_transfer.h:27`. Não repetir alinhamentos manuais especulativos; obter a saída formatada exata usando a mesma versão do formatter.
+4. Não integrar o protótipo a `FunctionNode`, writer ou runtime até resolver as falhas pertinentes e construir/executar o alvo PPC dedicado.
+5. Nenhum build Android ou APK foi produzido nesta etapa.
+
+Local deste registro: repositório `marcuscastrooutlok-web/Project-VeronicaX`, branch `android-arm64`, arquivo `CONTINUATION.md` na raiz.
