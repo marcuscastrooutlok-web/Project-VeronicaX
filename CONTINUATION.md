@@ -2428,3 +2428,30 @@ Não foi feita uma edição parcial de `function_graph.cpp`: o método é acopla
 Nenhum arquivo do SDK foi alterado. Nenhum workflow foi disparado; nenhum APK foi produzido. A branch `save-state-frame-prototype` permanece intocada.
 
 Local deste registro: repositório `marcuscastrooutlok-web/Project-VeronicaX`, branch `android-arm64`, arquivo `CONTINUATION.md` na raiz.
+
+
+## 2026-12-04 — inspeção integral do fluxo de emissão PPC para continuação
+
+SDK: `marcuscastrooutlok-web/rexglue-sdk`, branch `test/ppc-interior-branch-targets`, HEAD `707a79ff94657ac1633a9d36411eee82db5f62d1`.
+
+### Confirmação adicional no código
+
+- `FunctionNode::emitCpp(const EmitContext&) const` faz a coleta de labels/hooks numa primeira passagem sobre todos os blocos e, numa segunda passagem, percorre todos os blocos para decodificar e despachar instruções.
+- O fluxo de emissão mantém estado único entre instruções: `activeJt`, `allRecompiled`, `CSRState`, `RecompilerLocalVariables`, `lateJumpTables` e `emittedLabels`.
+- A detecção tardia de jump tables usa instruções anteriores ao endereço atual (`data - i)); uma emissão iniciada no meio de um bloco precisa preservar contexto suficiente para essa detecção ou desativá-la de modo explícito e seguro.
+- Hooks são coletados na primeira passagem e executados antes/depois das instruções conforme `afterInstruction`. SEH e chamadas auxiliares são emitidos no fechamento do corpo.
+- `BuilderContext` recebe `const EmitContext&` e não tem hoje uma opção local de emissão para forçar registradores em `PPCContext`.
+- As declarações finais de registradores locais usam inicialização vazia, por exemplo `PPCRegister rN{};`, portanto não transportam valores vivos de outra entrada host.
+
+### Decisão de implementação
+
+Não aplicar um patch textual parcial ao laço atual. O primeiro patch de produção deverá criar uma API explícita de opções de emissão (intervalo/endereço inicial e modo context-backed) e passar esse modo aos builders sem alterar `RecompilerConfig` global. A extração/refatoração precisa manter a ordem de coleta de labels, hooks, jump tables, CSR, SEH e declaração de temporários. A chamada padrão `emitCpp(ctx)` deverá preservar a saída existente.
+
+### Estado verificável
+
+- Nenhum arquivo de produção do SDK foi alterado nesta etapa.
+- Os testes existentes de branch interior continuam marcando os casos `b` e `bc` como unresolved; não foram enfraquecidos.
+- Nenhum workflow novo foi disparado e nenhum APK foi produzido.
+- A branch `save-state-frame-prototype` não foi acessada.
+
+Local deste registro: repositório `marcuscastrooutlok-web/Project-VeronicaX`, branch `android-arm64`, arquivo `CONTINUATION.md` na raiz.
