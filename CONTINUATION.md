@@ -2358,3 +2358,46 @@ A próxima alteração de código deve ser um teste de geração focado em entra
 Nenhum arquivo do SDK foi alterado nesta etapa. Nenhum workflow foi disparado e nenhum APK foi produzido. A branch `save-state-frame-prototype` permanece intocada.
 
 Local deste registro: repositório `marcuscastrooutlok-web/Project-VeronicaX`, branch `android-arm64`, arquivo `CONTINUATION.md` na raiz.
+
+
+## 2026-12-04 — limite real do harness de writer e ponto correto do próximo teste
+
+SDK: `marcuscastrooutlok-web/rexglue-sdk`, branch `test/ppc-interior-branch-targets`, HEAD de referência `707a79ff94657ac1633a9d36411eee82db5f62d1`.
+
+### Inspeção direta
+
+Arquivos:
+- `tests/unit/codegen/codegen_writer_test.cpp`
+- `src/codegen/function_graph.cpp`
+- `src/codegen/builders/builder_context.h`
+- `src/codegen/builders/context.cpp`
+- `include/rex/codegen/config.h`
+
+Confirmações:
+- `InteriorBranchFixture` já cria um módulo PPC sintético com três instruções e duas funções: brancher em `0x82000000` (4 bytes) e alvo em `0x82000004` (8 bytes). O branch aponta a `0x82000008`, segunda instrução da função-alvo.
+- Os testes de writer existentes cobrem `b` (`0x48000008`) e `beq` (`0x40820008`) e confirmam a saída unresolved. Devem permanecer como testes de regressão até haver implementação real.
+- `FunctionNode::emitCpp(const EmitContext&) const` não recebe endereço inicial/bloco selecionado. Ele percorre todos os blocos da função, cria um único corpo C++, coleta labels, mantém um único `RecompilerLocalVariables` e declara os locais no final.
+- A emissão de cada função é independente. O writer não fornece API para gerar uma segunda entrada host no meio de um `FunctionNode` existente.
+- `BuilderContext` já permite acesso por contexto para GPR/FPR/VMX/CR/CTR/XER/reservation quando as flags de localização estão desligadas. Isso pode ser aproveitado no caminho de emissão alternativo, mas não cria esse caminho por si só.
+- As opções relevantes em `RecompilerConfig` são: `nonArgumentRegistersAsLocalVariables`, `nonVolatileRegistersAsLocalVariables`, `crRegistersAsLocalVariables`, `ctrAsLocalVariable`, `xerAsLocalVariable` e `reservedRegisterAsLocalVariable`.
+
+### Consequência para a implementação
+
+Não é correto apenas alterar as expectativas dos testes de writer nem classificar o destino interior como label interno: o destino está em outro corpo C++ e não há uma API atual de emissão por endereço inicial.
+
+A menor extensão arquitetural a prototipar é uma rotina de emissão de bloco/continuação que receba explicitamente o endereço inicial e um modo de estado context-backed. Deve compartilhar a lógica de decode/builders de `emitCpp`, mas começar no bloco/endereço solicitado e não criar cópias locais dos registradores guest. Depois, o writer pode emitir e registrar essa entrada alternativa. Evitar duplicar manualmente todo o método sem extrair a lógica comum.
+
+### Ordem de testes ajustada
+
+1. Extrair ou encapsular a emissão de instruções por intervalo/bloco, preservando o caminho normal sem alteração de saída.
+2. Adicionar teste unitário de emissão que compare a saída normal com a continuação iniciada em `0x82000008`, comprovando ausência das instruções de `0x82000004) e referências `ctx.*` para estado guest.
+3. Cobrir registradores especiais e CSR/VSCR nos builders que efetivamente os modificam; não presumir que a simples configuração cobre estado auxiliar.
+4. Adicionar representação da entrada de continuação ao writer e aos arquivos de registro/mapeamento.
+5. Testar o endereço exato por `FunctionDispatcher::Execute` e chamada indireta.
+6. Só então converter os testes de unresolved em testes de transferência funcional e ampliar a cobertura de semântica PPC.
+
+### Estado desta etapa
+
+Nenhum código do SDK foi alterado. Nenhum workflow foi disparado; nenhum APK foi produzido. Os testes unresolved permanecem intactos. A branch `save-state-frame-prototype` não foi acessada.
+
+Local deste registro: repositório `marcuscastrooutlok-web/Project-VeronicaX`, branch `android-arm64`, arquivo `CONTINUATION.md` na raiz.
