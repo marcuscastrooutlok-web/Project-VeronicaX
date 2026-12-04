@@ -1998,3 +1998,43 @@ Consulta concluída no repositório `marcuscastrooutlok-web/rexglue-sdk`, branch
 5. Nenhum build Android ou APK foi produzido nesta etapa.
 
 Local deste registro: repositório `marcuscastrooutlok-web/Project-VeronicaX`, branch `android-arm64`, arquivo `CONTINUATION.md` na raiz.
+
+
+## 2026-12-04 — correção da representação de FILETIME e formatação PPC (CI pendente)
+
+Inspeção direta no SDK marcuscastrooutlok-web/rexglue-sdk, branch test/ppc-interior-branch-targets, confirmou os consumidores reais de WinSystemClock::to_sys/from_sys:
+- src/kernel/xboxkrnl/xboxkrnl_rtl.cpp::RtlTimeToTimeFields_entry converte FILETIME em system_clock::time_point para decompor calendário.
+- RtlTimeFieldsToTime_entry reconstrói datas em system_clock::time_point antes de voltar a FILETIME.
+- Os testes em tests/unit/core/chrono_test.cpp também usavam system_clock::time_point na recomposição.
+- A precisão nanossegundos de system_clock em Linux não comporta o epoch NT de 1601; a conversão transborda antes de chegar à lógica de calendário.
+
+### Alterações commitadas no SDK
+
+Branch: test/ppc-interior-branch-targets.
+
+1. include/rex/chrono/chrono.h
+   - WinSystemClock::to_sys agora retorna std::chrono::sys_time<hundrednanoseconds>.
+   - from_sys agora aceita sys_time<Duration> e converte para 100 ns antes de subtrair o delta do epoch.
+   - A nova representação cobre 1601 sem depender do intervalo limitado do system_clock.
+   - Commit: b9cf377ac782fa54aeabdce1b39236d26456b522.
+
+2. tests/unit/core/chrono_test.cpp
+   - A recomposição de calendário passou a usar sys_time<rex::chrono::hundrednanoseconds>, preservando a precisão do FILETIME.
+   - Commit: 6bed5e2e12a639b93ee073fdf186621a0e12f3a5.
+
+3. src/kernel/xboxkrnl/xboxkrnl_rtl.cpp
+   - RtlTimeFieldsToTime_entry passou a montar o instante em sys_time<rex::chrono::hundrednanoseconds>; RtlTimeToTimeFields_entry já usa o tipo retornado por to_sys.
+   - Commit: 7aa25371f65f67cd1febbe93f2aa923371f9a5dc.
+
+4. include/rex/codegen/ppc/branch_transfer.h
+   - Reorganizada a quebra de linha da assinatura EvaluateBranchTransfer para usar indentação de continuação de 4 espaços em vez do alinhamento manual anterior.
+   - Commit: 007e85c644419e3e7c85ff9876c782c8a6c97f5d.
+
+### Validação
+
+- O CI do commit anterior dbba056efa6c37bb21ba65f07ad3855f601bb676 confirmou que o teste Depfile corrigido deixou de falhar.
+- O CI dos novos commits ainda não apareceu na listagem consultada; não há aprovação de lint nem de testes para estas alterações.
+- Próximo passo obrigatório: confirmar que os workflows foram disparados para o HEAD 007e85c644419e3e7c85ff9876c782c8a6c97f5d, examinar os resultados e corrigir eventuais erros de compilação/API antes de qualquer integração PPC.
+- Não houve integração do protótipo a FunctionNode, writer ou runtime; não houve build Android nem APK.
+
+Local deste registro: repositório marcuscastrooutlok-web/Project-VeronicaX, branch android-arm64, arquivo CONTINUATION.md na raiz.
