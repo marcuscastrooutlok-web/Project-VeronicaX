@@ -2137,3 +2137,38 @@ Inspecionar a implementação atual do protótipo e os pontos de integração de
 Nenhum APK Android foi produzido nesta etapa.
 
 Local deste registro: repositório `marcuscastrooutlok-web/Project-VeronicaX`, branch `android-arm64`, arquivo `CONTINUATION.md` na raiz.
+
+
+## 2026-12-04 — inspeção dos geradores de branches PPC interiores
+
+SDK inspecionado: `marcuscastrooutlok-web/rexglue-sdk`, branch `test/ppc-interior-branch-targets`.
+
+### Evidências no código
+
+- `src/codegen/builders/control_flow.cpp`: `build_b()` e `build_bctr()` distinguem apenas `InternalLabel`, `Function`, `Import` e `Unknown`. Não existe emissão para destino interno de outra função.
+- `src/codegen/builders/context.cpp`: `BuilderContext::emit_conditional_branch()` emite `goto` local ou chamada à função/import; para destino desconhecido emite `REX_FATAL`.
+- `FunctionGraph::classifyTarget()` em `src/codegen/function_graph.cpp` só reconhece import, entrada de função e endereço contido na função chamadora. Um endereço interior de outra função cai em `Unknown`.
+- `FunctionGraph::tryResolveFunction()` resolve rótulo interno, entrada de função e import. Não resolve endereço interior de outra função.
+- `FunctionNode::emitCpp()` gera corpos C++ individuais para cada função. Portanto, um `goto` entre duas funções C++ não é uma solução válida.
+- `CodegenWriter` particiona os corpos por arquivo C++, mas isso não cria um mecanismo de continuação PPC por endereço.
+
+### Testes que reproduzem o problema
+
+Em `tests/unit/codegen/codegen_writer_test.cpp` já existem fixtures e testes explícitos:
+- branch incondicional para o segundo instruction da função seguinte, atualmente esperado como unresolved;
+- branch condicional para o mesmo endereço, atualmente esperado como unresolved;
+- modelo isolado `EvaluateBranchTransfer` que cobre PC de destino, fallthrough e atualização de LR.
+
+Esses testes confirmam a reprodução do problema, mas ainda não validam transferência entre corpos de função.
+
+### Decisão técnica
+
+Não alterar `classifyTarget()` para retornar `InternalLabel` nesse caso: isso induziria emissão de `goto loc_...` para um rótulo que pertence a outro corpo C++. O modelo isolado `BranchTransfer` não basta para executar o destino, pois ainda não há consumidor no dispatcher/runtime.
+
+### Próximo passo
+
+Inspecionar o contrato do dispatcher/runtime e as macros de chamada indireta para decidir se a transferência pode ser representada como retorno ao dispatcher com PC explícito, ou se será necessário um novo ponto de entrada/continuação gerado por função. Só depois adicionar o tipo de destino e atualizar os testes de writer para esperar transferência válida, mantendo cobertura para LK, condição não tomada e jump tables.
+
+Nenhuma alteração foi feita no código do SDK nesta etapa. Nenhum workflow novo foi disparado e nenhum APK foi produzido. A branch `save-state-frame-prototype` permanece intocada.
+
+Local deste registro: repositório `marcuscastrooutlok-web/Project-VeronicaX`, branch `android-arm64`, arquivo `CONTINUATION.md` na raiz.
