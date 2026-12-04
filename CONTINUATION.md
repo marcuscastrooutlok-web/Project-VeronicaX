@@ -2246,3 +2246,41 @@ Inspecionar `RecompilerLocalVariables`, os acessores de registradores em `Builde
 Nenhum código de produção foi alterado nesta etapa. Nenhum workflow novo foi disparado; nenhum APK foi produzido. A branch `save-state-frame-prototype` permanece intocada.
 
 Local deste registro: repositório `marcuscastrooutlok-web/Project-VeronicaX`, branch `android-arm64`, arquivo `CONTINUATION.md` na raiz.
+
+
+## 2026-12-04 — acessores PPC e possibilidade de forçar estado em PPCContext
+
+SDK inspecionado: `marcuscastrooutlok-web/rexglue-sdk`, branch `test/ppc-interior-branch-targets`, HEAD `707a79ff94657ac1633a9d36411eee82db5f62d1`.
+
+### Arquivos e evidências
+
+- `src/codegen/builders/builder_context.h`: `RecompilerLocalVariables` controla separadamente a declaração de locais para CTR, XER, reservation, CR[0..7], GPR[0..31], FPR[0..31] e vetores[0..127]. Também há temporários `temp`, `vTemp`, `env` e `ea`.
+- `src/codegen/builders/context.cpp`: os acessores confirmam que GPR/FPR/VMX só viram variáveis locais quando as opções correspondentes estão ativadas. CR, CTR, XER e reservation também dependem de flags explícitas.
+- `include/rex/codegen/config.h`: todas essas flags têm valor padrão `false`:
+  - `nonArgumentRegistersAsLocalVariables`
+  - `nonVolatileRegistersAsLocalVariables`
+  - `crRegistersAsLocalVariables`
+  - `ctrAsLocalVariable`
+  - `xerAsLocalVariable`
+  - `reservedRegisterAsLocalVariable`
+- `localizeNonVolatiles()` ainda exige `!fn.sharesRegisters()`; portanto funções configuradas para compartilhar registradores não localizam não-voláteis por esse caminho.
+- Com as flags acima desligadas, os acessores de registradores guest retornam expressões `ctx.rN`, `ctx.fN`, `ctx.vN`, `ctx.crN`, `ctx.ctr`, `ctx.xer` e `ctx.reserved`. Os temporários `temp`, `vTemp`, `env` e `ea` continuam locais, mas não são o armazenamento arquitetural dos registradores PPC.
+- `include/rex/ppc/context.h` confirma que `PPCContext` contém GPR, FPR, VMX, LR, CTR, XER, reservation, CR, FPSCR e VSCR saturation state.
+- `include/rex/ppc/func.h` define a assinatura padrão de função guest como `void(PPCContext& ctx, uint8_t* base)`.
+
+### Consequência técnica
+
+Existe uma rota de protótipo de baixo impacto: gerar uma configuração de codegen com todas as flags de localização de registradores guest desligadas para funções/blocos que possam ser destinos de continuação. Assim, os valores arquiteturais passam a residir em `PPCContext`, permitindo que uma função de continuação separada leia o estado que a função de origem deixou no contexto.
+
+Isso **ainda não prova** que a continuação seja segura: é necessário verificar o efeito exato de `REX_FUNC_PROLOGUE()`, a inicialização/atualização de FPSCR e qualquer estado auxiliar mantido fora de PPCContext. Também será necessário garantir que a geração da continuação não emita prólogo de entrada normal nem instruções anteriores ao endereço-alvo.
+
+### Próximo passo
+
+1. Localizar a definição efetiva de `REX_FUNC_PROLOGUE` no código/template que fornece o macro e documentar seus efeitos.
+2. Verificar como `emitCpp()` declara os temporários e como a configuração chega a `BuilderContext`.
+3. Criar teste de geração com as flags locais desligadas, comprovando que os registradores usados no bloco são referenciados por `ctx`.
+4. Criar protótipo de continuação sem prólogo normal e testar estado PPC entre duas funções geradas antes de alterar dispatcher/mapeamentos.
+
+Nenhuma alteração de produção foi feita no SDK nesta etapa. Nenhum workflow novo foi disparado; nenhum APK foi produzido. A branch `save-state-frame-prototype` permanece intocada.
+
+Local deste registro: repositório `marcuscastrooutlok-web/Project-VeronicaX`, branch `android-arm64`, arquivo `CONTINUATION.md` na raiz.
