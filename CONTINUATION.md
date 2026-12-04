@@ -2038,3 +2038,27 @@ Branch: test/ppc-interior-branch-targets.
 - Não houve integração do protótipo a FunctionNode, writer ou runtime; não houve build Android nem APK.
 
 Local deste registro: repositório marcuscastrooutlok-web/Project-VeronicaX, branch android-arm64, arquivo CONTINUATION.md na raiz.
+
+
+## 2026-12-04 — validação após a correção de FILETIME e diagnóstico de formatação
+
+### Resultado do CI no SDK
+Repositório: marcuscastrooutlok-web/rexglue-sdk, branch test/ppc-interior-branch-targets.
+
+- PPC codegen unit tests #19, run 47238004629, commit 007e85c644419e3e7c85ff9876c782c8a6c97f5d: CTest reportou 99% de 219 testes; os quatro testes chrono anteriormente falhos passaram. A única entrada restante foi ppc_tests_NOT_BUILT-b12d07c (Not Run), pois o alvo dedicado ppc_tests não foi construído nessa configuração.
+- Lint & Format Check #29, run 47238004761, mesmo commit: falhou. O log mostra formatação pendente em include/rex/codegen/ppc/branch_transfer.h (linhas 27-28) e include/rex/chrono/chrono.h (linha 80).
+- Portanto, a alteração FILETIME corrigiu as falhas de calendário na bateria geral, mas lint ainda bloqueia e o alvo de testes PPC dedicado ainda não foi executado.
+
+### Diagnóstico de formatação adicionado
+Foi adicionado temporariamente ao workflow .github/workflows/lint.yaml um passo que executa clang-format 20.1.8 nos dois arquivos e imprime o diff formatado, para obter a formatação exata do runner sem adivinhar o alinhamento.
+- Commit do diagnóstico: 266ef6444f8e101063d39534bf4c6d82ccb37564.
+- A consulta por runs associadas a esse SHA ainda retornou zero execuções; portanto o diff ainda não foi coletado. Remover esse passo temporário depois de obter o diff.
+
+### Próximos passos
+1. Obter o resultado do workflow para 266ef6444f8e101063d39534bf4c6d82ccb37564 e aplicar exatamente o diff de clang-format.
+2. Remover o passo temporário de preview do lint.yaml.
+3. Corrigir a configuração do workflow PPC para construir e executar o alvo ppc_tests dedicado; não confundir 99% da bateria geral com validação PPC completa.
+4. Após as mudanças, rodar lint e testes novamente. Não integrar o protótipo ao runtime até o alvo PPC passar.
+5. Nenhum APK Android foi produzido.
+
+Local deste registro: repositório marcuscastrooutlok-web/Project-VeronicaX, branch android-arm64, arquivo CONTINUATION.md na raiz.
