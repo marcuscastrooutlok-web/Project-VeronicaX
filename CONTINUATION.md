@@ -2211,3 +2211,38 @@ Ainda é necessário confirmar se o gerador atual consegue emitir um corpo inici
 Nenhuma alteração foi feita no SDK nesta inspeção. Nenhum workflow novo foi disparado. A branch `save-state-frame-prototype` permanece intocada.
 
 Local deste registro: repositório `marcuscastrooutlok-web/Project-VeronicaX`, branch `android-arm64`, arquivo `CONTINUATION.md` na raiz.
+
+
+## 2026-12-04 — análise de estado PPC no FunctionNode::emitCpp
+
+SDK: `marcuscastrooutlok-web/rexglue-sdk`, branch `test/ppc-interior-branch-targets`, HEAD inspecionado `707a79ff94657ac1633a9d36411eee82db5f62d1`.
+
+### Evidências diretas em `src/codegen/function_graph.cpp`
+
+- `FunctionNode::emitCpp()` emite um único corpo C++ por FunctionNode.
+- O corpo começa com `DEFINE_REX_FUNC(...)` e `REX_FUNC_PROLOGUE()`.
+- Durante a emissão, um único objeto `RecompilerLocalVariables localVariables` é compartilhado por todos os blocos da função.
+- Os builders podem alocar variáveis C++ locais para CTR, XER, CR, GPRs (`r0-r31`), FPRs (`f0-f31`), vetores (`v0-v127`), temporários e effective address.
+- Essas variáveis são declaradas no escopo do corpo gerado depois que o builder percorre as instruções.
+- Portanto, a saída atual pode manter valores PPC em variáveis locais C++, e não necessariamente em `PPCContext` a cada instrução.
+- O prólogo também é emitido apenas no início do corpo da função. Uma continuação independente que reutilizasse o trecho de C++ a partir de um endereço interior não herdaria automaticamente as variáveis locais nem o estado de execução anterior.
+
+### Consequência
+
+Não é seguro criar um segundo `PPCFunc` simplesmente copiando o código emitido a partir do alvo interior. Essa função poderia iniciar com variáveis locais zeradas e perder registradores vivos definidos antes do ponto de transferência. Também não é seguro repetir `REX_FUNC_PROLOGUE()` no meio da execução, pois isso pode aplicar inicialização que pertence apenas à entrada normal.
+
+### Direção técnica refinada
+
+Antes de adicionar entradas interiores ao dispatcher, comparar duas alternativas:
+1. **Estado explícito por bloco:** gerar cada bloco como uma unidade que lê/escreve registradores no `PPCContext`; as arestas entre blocos passam por uma fronteira com estado completo materializado. Isso permite registrar blocos como entradas host independentes, mas pode aumentar custo de execução.
+2. **Continuação dentro do mesmo corpo:** manter os registradores locais e fazer a transferência para labels dentro do mesmo corpo C++; requer que o codegen consiga reunir os blocos do destino no mesmo corpo/owner. Isso não resolve sozinho saltos entre funções host diferentes.
+
+O primeiro protótipo deve medir/validar a materialização do estado PPC em um ponto de transferência, incluindo GPR, FPR, vetores, CR, LR, CTR, XER e estado especial necessário. Também deve comprovar que o destino não executa instruções anteriores nem prólogo indevido.
+
+### Próximo passo objetivo
+
+Inspecionar `RecompilerLocalVariables`, os acessores de registradores em `BuilderContext` e os macros `REX_FUNC_PROLOGUE` para descobrir exatamente quais registradores podem ser locais e quais opções de configuração forçam acesso via `ctx`. Com isso, escolher um protótipo mínimo de bloco com estado explícito e escrever teste de geração antes de modificar o runtime.
+
+Nenhum código de produção foi alterado nesta etapa. Nenhum workflow novo foi disparado; nenhum APK foi produzido. A branch `save-state-frame-prototype` permanece intocada.
+
+Local deste registro: repositório `marcuscastrooutlok-web/Project-VeronicaX`, branch `android-arm64`, arquivo `CONTINUATION.md` na raiz.
