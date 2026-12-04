@@ -2108,3 +2108,32 @@ Todos os commits abaixo estão no branch `test/ppc-interior-branch-targets`:
 Verificar se o commit final recebe execução de CI por um evento legítimo do GitHub. Se não receber, usar um PR real de validação do branch (sem merge automático) ou outro mecanismo autorizado para disparar os workflows. Depois, conferir lint sem autoformatação e a execução efetiva de `ppc_tests`; não avançar para integração runtime/Android antes disso.
 
 Local deste registro: repositório `marcuscastrooutlok-web/Project-VeronicaX`, branch `android-arm64`, arquivo `CONTINUATION.md` na raiz.
+
+
+## 2026-12-04 — CI PPC e lint aprovados
+
+SDK: `marcuscastrooutlok-web/rexglue-sdk`, branch `test/ppc-interior-branch-targets`, commit validado `707a79ff94657ac1633a9d36411eee82db5f62d1`.
+
+### Resultados reais do GitHub Actions
+
+- PPC codegen unit tests #24 — run `47247889738`: **success**.
+  - Job `Build and run C++ unit tests (Linux x86_64)` terminou com sucesso.
+  - Etapa `Build unit_tests and ppc_tests` terminou com sucesso, confirmando que os dois alvos foram compilados.
+  - Etapa `Run unit tests` terminou com sucesso.
+  - Log CTest: `100% tests passed, 0 tests failed out of 1680`; tempo total 23,43 s.
+  - A bateria incluiu os testes PPC dedicados (1680 testes, com nomes `ppc.*`) e não houve marcador `NOT_BUILT`.
+- Lint & Format Check #34 — run `47247889783`: **success**.
+  - `Check C/C++ formatting`, `Check Vulkan dependency pins` e `Run script tests` concluíram com sucesso.
+  - O workflow já não contém o passo temporário de autoformatação/preview; o lint validou os arquivos versionados.
+
+### Conclusão desta etapa
+
+Os bloqueios de formatação e de ausência do alvo PPC no CI foram resolvidos e validados. A correção de representação FILETIME também passou na bateria completa de testes. Isso valida a infraestrutura de teste e o modelo PPC isolado; **não** significa que o protótipo de transferência de branches esteja integrado ao `FunctionNode`, ao writer ou ao runtime.
+
+### Próxima etapa técnica
+
+Inspecionar a implementação atual do protótipo e os pontos de integração de `FunctionNode`/writer para desenhar a menor integração segura de branch transfer, com testes unitários específicos antes de qualquer mudança de runtime. Manter a branch de save states separada. Não iniciar build Android nem declarar APK disponível até haver integração funcional e validação própria.
+
+Nenhum APK Android foi produzido nesta etapa.
+
+Local deste registro: repositório `marcuscastrooutlok-web/Project-VeronicaX`, branch `android-arm64`, arquivo `CONTINUATION.md` na raiz.
