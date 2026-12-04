@@ -2172,3 +2172,42 @@ Inspecionar o contrato do dispatcher/runtime e as macros de chamada indireta par
 Nenhuma alteração foi feita no código do SDK nesta etapa. Nenhum workflow novo foi disparado e nenhum APK foi produzido. A branch `save-state-frame-prototype` permanece intocada.
 
 Local deste registro: repositório `marcuscastrooutlok-web/Project-VeronicaX`, branch `android-arm64`, arquivo `CONTINUATION.md` na raiz.
+
+
+## 2026-12-04 — contrato real do dispatcher para branches PPC interiores
+
+SDK inspecionado diretamente: `marcuscastrooutlok-web/rexglue-sdk`, branch `test/ppc-interior-branch-targets`, HEAD `707a79ff94657ac1633a9d36411eee82db5f62d1`.
+
+### Evidências confirmadas no runtime
+
+- `include/rex/system/function_dispatcher.h`: `FunctionDispatcher` mantém `function_table_` indexada pelo endereço guest exato. A API pública `GetFunction(guest_address)` só retorna uma função se aquele endereço estiver registrado.
+- `src/system/function_dispatcher.cpp`: `FunctionDispatcher::Execute(thread_state, address)` chama `GetFunction(address)`; se não encontrar correspondência exata, retorna falha. Não há loop de despacho por PC arbitrário nem resolução automática para o bloco que contém o endereço.
+- `ResolveIndirectFunction(guest_address)` consulta a mesma tabela global do dispatcher. Se não existir entrada para o endereço exato, retorna `InvalidFunctionTrap`, que emite o erro de função não registrada.
+- `resources/templates/codegen/_indirect_call.inja`: `REX_CALL_INDIRECT_FUNC` consulta primeiro a tabela de função do módulo e, em caso de slot nulo/fora da faixa, chama `ResolveIndirectFunction`. Isso também exige registro no endereço exato; não é um dispatcher de PC.
+- `resources/templates/codegen/init_cpp.inja` gera `PPCFuncMappings` a partir de `functions`, com um mapeamento por função.
+- `resources/templates/codegen/register_cpp.inja` gera `SetFunction(endereço, função)` para cada função registrada. Atualmente, a lista vem das entradas de função conhecidas, não de todos os endereços internos de blocos.
+- `FunctionDispatcher::ExecuteTrap` salva e restaura o `PPCContext` inteiro para traps/APCs; esse caminho é explicitamente de preservação de estado, não um mecanismo de continuação normal entre blocos. Não reutilizar ExecuteTrap como solução para branch interno.
+
+### Conclusão de arquitetura
+
+A hipótese de “retornar ao dispatcher com um PC PPC explícito” **não é suportada pelo contrato atual**: `Execute` recebe um endereço e procura uma função registrada exatamente nele; não existe um PC de continuação no laço de execução.
+
+A rota mínima compatível com o runtime existente é gerar **entradas de continuação PPC** para os endereços interiores que podem ser destinos externos:
+1. identificar o endereço-alvo e a função/bloco que o contém;
+2. gerar uma função host de continuação que inicie a execução exatamente naquele endereço, com o mesmo `PPCContext` e base de memória;
+3. registrar o endereço guest interior por `SetFunction`/mapeamento, para que chamadas indiretas e despacho exato o encontrem;
+4. garantir que a continuação não reinicialize registradores nem execute prólogo lógico da função original;
+5. preservar semântica de branch: transferência sem retorno para branch incondicional; condição/fallthrough e atualização de LR para branch condicional com LK; não converter branch em chamada comum.
+
+Ainda é necessário confirmar se o gerador atual consegue emitir um corpo iniciado num bloco interno sem duplicar/invalidar estado local otimizado. Se os registradores PPC forem mantidos em variáveis C++ locais, uma continuação separada não pode simplesmente começar no meio do corpo original. A integração deve primeiro garantir que o estado de máquina necessário esteja materializado em `PPCContext` na fronteira de continuação, ou usar um mecanismo de blocos com estado explícito compartilhado.
+
+### Próxima implementação segura
+
+- Inspecionar como `FunctionNode::emitCpp()` representa os blocos e variáveis locais, e se o builder consegue emitir um bloco escolhido como entrada.
+- Projetar um teste de writer que gere duas entradas host para a mesma função guest: entrada normal e continuação em endereço interior; verificar que ambas usam o mesmo contexto e não executam instruções anteriores ao destino.
+- Só depois adicionar registro de entradas interiores nos templates/mapeamentos e testar dispatch real com `FunctionDispatcher::Execute` e `REX_CALL_INDIRECT_FUNC`.
+- Não modificar ainda o dispatcher nem reutilizar `ExecuteTrap`. Não iniciar build Android/APK antes dos testes de geração e dispatch passarem.
+
+Nenhuma alteração foi feita no SDK nesta inspeção. Nenhum workflow novo foi disparado. A branch `save-state-frame-prototype` permanece intocada.
+
+Local deste registro: repositório `marcuscastrooutlok-web/Project-VeronicaX`, branch `android-arm64`, arquivo `CONTINUATION.md` na raiz.
