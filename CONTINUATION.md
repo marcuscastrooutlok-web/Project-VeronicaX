@@ -2284,3 +2284,36 @@ Isso **ainda não prova** que a continuação seja segura: é necessário verifi
 Nenhuma alteração de produção foi feita no SDK nesta etapa. Nenhum workflow novo foi disparado; nenhum APK foi produzido. A branch `save-state-frame-prototype` permanece intocada.
 
 Local deste registro: repositório `marcuscastrooutlok-web/Project-VeronicaX`, branch `android-arm64`, arquivo `CONTINUATION.md` na raiz.
+
+
+## 2026-12-04 — definição de REX_FUNC_PROLOGUE e escopo do estado
+
+SDK inspecionado: `marcuscastrooutlok-web/rexglue-sdk`, branch `test/ppc-interior-branch-targets`, HEAD `707a79ff94657ac1633a9d36411eee82db5f62d1`.
+
+### Resultado da inspeção
+
+Arquivo: `resources/templates/codegen/pch_h.inja`.
+
+- `REX_FUNC_PROLOGUE()` não inicializa registradores PPC, não limpa `PPCContext` e não reinicia o estado guest.
+- Em Clang, o macro aplica `__builtin_assume(((size_t)base & 0x1F) == 0)`; em GCC, verifica/alimenta ao compilador a mesma premissa de alinhamento de 32 bytes. Com profiling, também abre uma zona Tracy.
+- Portanto, o prólogo em si não é o bloqueio de estado para uma continuação. Ainda assim, a continuação deve manter o contrato de alinhamento de `base`; profiling também pode gerar uma zona separada.
+- `FunctionNode::emitCpp()` declara os registradores PPC localizados com inicialização vazia/zero (`PPCRegister rN{}`, etc.). Isso reforça que qualquer continuação separada deve ser emitida com as flags de localização desativadas, ou terá locais novos sem os valores vivos da função de origem.
+- Os acessores de registradores em `src/codegen/builders/context.cpp` usam `ctx.rN`, `ctx.fN`, `ctx.vN`, `ctx.crN`, `ctx.ctr`, `ctx.xer` e `ctx.reserved` quando as flags respectivas estão desligadas.
+- `PPCContext` inclui GPR, FPR, VMX, LR, CTR, XER, reservation, CR, FPSCR e VSCR saturation state. A geração de operações FPSCR escreve em `ctx.fpscr`; operações vetoriais ainda precisam ser verificadas para confirmar atualização de `ctx.vscr_sat`.
+
+### Conclusão
+
+O prólogo não impede uma continuação separada. O principal requisito de estado permanece: impedir variáveis locais para todos os registradores arquiteturais e garantir que os blocos gerados usem diretamente o mesmo `PPCContext`. Não se deve, contudo, gerar uma continuação copiando apenas parte do texto C++ atual: é necessário um caminho explícito de emissão por endereço/bloco, sem emitir instruções anteriores ao destino.
+
+### Próximo passo de implementação
+
+Criar primeiro um teste de codegen que:
+1. construa uma função com pelo menos dois blocos e valores PPC definidos antes do ponto de continuação;
+2. gere a entrada normal e uma entrada alternativa no segundo bloco;
+3. verifique que o código da continuação acessa registradores por `ctx`, não declara/usa cópias locais zeradas;
+4. verifique que o corpo alternativo começa no endereço-alvo, sem instruções anteriores;
+5. valide que `base` continua sendo o mesmo ponteiro alinhado e que FPSCR/VSCR permanecem no contexto.
+
+Antes de implementar o teste, inspecionar a estrutura das fixtures de `tests/unit/codegen/codegen_writer_test.cpp` para reutilizar o harness existente. Nenhum código de produção foi alterado; nenhum workflow foi disparado; nenhum APK foi produzido. A branch `save-state-frame-prototype` permanece intocada.
+
+Local deste registro: repositório `marcuscastrooutlok-web/Project-VeronicaX`, branch `android-arm64`, arquivo `CONTINUATION.md` na raiz.
