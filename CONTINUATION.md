@@ -2401,3 +2401,30 @@ A menor extensão arquitetural a prototipar é uma rotina de emissão de bloco/c
 Nenhum código do SDK foi alterado. Nenhum workflow foi disparado; nenhum APK foi produzido. Os testes unresolved permanecem intactos. A branch `save-state-frame-prototype` não foi acessada.
 
 Local deste registro: repositório `marcuscastrooutlok-web/Project-VeronicaX`, branch `android-arm64`, arquivo `CONTINUATION.md` na raiz.
+
+
+## 2026-12-04 — verificação da configuração dos builders e limite da extração
+
+SDK inspecionado: `marcuscastrooutlok-web/rexglue-sdk`, branch `test/ppc-interior-branch-targets`, HEAD de referência `707a79ff94657ac1633a9d36411eee82db5f62d1`.
+
+### Arquivos confirmados
+
+- `src/codegen/builders/builder_context.h`: `BuilderContext` recebe `const EmitContext&`; sua configuração é obtida por `emitCtx.config`.
+- `src/codegen/builders/context.cpp`: os acessores de GPR/FPR/VMX/CR/CTR/XER/reservation escolhem entre variável local e `ctx` usando diretamente os flags de `RecompilerConfig`.
+- `include/rex/codegen/config.h`: os seis flags de localização são campos mutáveis da configuração, mas a referência entregue ao builder é const.
+- `include/rex/codegen/function_node.h`: a API pública atual é somente `emitCpp(const EmitContext&)`; não há parâmetro para endereço inicial, faixa, modo context-backed ou contexto alternativo.
+- `src/codegen/function_graph.cpp`: o método ainda combina coleta de labels/hooks, detecção tardia de jump tables, despacho dos builders, SEH e declaração final dos locais em um único fluxo.
+
+### Consequência
+
+Desligar os flags em uma cópia isolada da configuração não pode ser feito localmente pelo builder atual, pois ele recebe o `EmitContext` por referência const. O modo de continuação precisa ser introduzido explicitamente na API de emissão (ou em um contexto de emissão derivado), sem mutar a configuração global compartilhada.
+
+Também não é seguro extrair somente o laço de instruções sem decidir como transportar o estado associado: labels/emittedLabels, `activeJt`, `lateJumpTables`, `CSRState`, `allRecompiled`, hooks, SEH e `RecompilerLocalVariables`. A extração deve preservar todos esses elementos e a ordem exata de processamento.
+
+### Decisão técnica desta etapa
+
+Não foi feita uma edição parcial de `function_graph.cpp`: o método é acoplado demais para uma substituição textual segura, e uma extração incompleta poderia alterar o codegen normal. O próximo patch deve primeiro introduzir um pequeno objeto/estrutura de opções de emissão que permita selecionar início/fim e forçar estado arquitetural em `PPCContext`, depois refatorar o laço para receber esse estado compartilhado. O comportamento padrão de `emitCpp(ctx)` deve permanecer byte-a-byte equivalente nos testes existentes.
+
+Nenhum arquivo do SDK foi alterado. Nenhum workflow foi disparado; nenhum APK foi produzido. A branch `save-state-frame-prototype` permanece intocada.
+
+Local deste registro: repositório `marcuscastrooutlok-web/Project-VeronicaX`, branch `android-arm64`, arquivo `CONTINUATION.md` na raiz.
