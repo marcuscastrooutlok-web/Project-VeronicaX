@@ -2514,3 +2514,27 @@ As opções de emissão podem ser acrescentadas ao próprio `EmitContext` como c
 Nenhum workflow novo foi iniciado e nenhum APK foi produzido. A branch `save-state-frame-prototype` permanece intocada.
 
 Local deste registro: repositório `marcuscastrooutlok-web/Project-VeronicaX`, branch `android-arm64`, arquivo `CONTINUATION.md` na raiz.
+
+
+## 2026-12-05 — mapa de construção e consumo de EmitContext concluído
+
+SDK inspecionado: `marcuscastrooutlok-web/rexglue-sdk`, branch `test/ppc-interior-branch-targets`, HEAD de referência `707a79ff94657ac1633a9d36411eee82db5f62d1`.
+
+### Pontos confirmados no código
+
+- Definição: `include/rex/codegen/function_types.h`. `EmitContext` é agregado e seus campos atuais são `binary`, `config`, `graph`, `entryPoint`, `resolver` e `referenced`.
+- Construção no pipeline de produção: `src/codegen/codegen_writer.cpp`, uma instância agregada por execução de `write()`; o writer define `resolver` e `referenced` e passa o contexto a cada `fn->emitCpp(emitCtx)`.
+- API pública de emissão: `include/rex/codegen/function_node.h`; apenas `emitCpp(const EmitContext&) const`.
+- Consumo por instrução: `src/codegen/function_graph.cpp` cria um `BuilderContext` por instrução, passando o mesmo `EmitContext`, estado local de registradores, CSR e jump table ativa.
+- Estrutura do builder: `src/codegen/builders/builder_context.h`; o builder mantém referência const a `EmitContext`.
+- Acessores: `src/codegen/builders/context.cpp`. Os seis flags de localização são consultados diretamente em `config()`: GPR/FPR/VMX usam `nonArgumentRegistersAsLocalVariables` e `nonVolatileRegistersAsLocalVariables`; CR usa `crRegistersAsLocalVariables`; CTR, XER e reservation usam seus flags próprios. Os temporários `temp`, `vTemp`, `env` e `ea` continuam locais independentemente desses flags.
+
+### Consequência para o patch
+
+O único ponto de construção de `EmitContext` encontrado no pipeline é o writer; buscas adicionais por padrões de inicialização e a inspeção dos arquivos consumidores não mostraram outros construtores de produção. Adicionar um campo de opções ao final do agregado mantém a posição dos seis campos atuais, mas ainda exige verificar inicializadores nos testes e demais targets antes da mudança. Para o modo context-backed, os acessores precisam ignorar os flags de localização sem alterar `RecompilerConfig`; os temporários não arquiteturais continuam sendo declarados normalmente. O tratamento SEH permanece uma condição separada: a emissão de funclets e a sincronização do chamador precisam ser avaliadas para o modo alternativo antes de habilitá-lo com SEH.
+
+### Situação
+
+Nenhum código de produção foi modificado nesta etapa; nenhum workflow foi disparado e nenhum APK foi produzido. A branch `save-state-frame-prototype` permanece intocada.
+
+Local deste registro: repositório `marcuscastrooutlok-web/Project-VeronicaX`, branch `android-arm64`, arquivo `CONTINUATION.md` na raiz.
