@@ -2491,3 +2491,26 @@ A estrutura `EmitContext` usada pelo método não está declarada nos headers in
 Nenhum arquivo de produção do SDK foi alterado e nenhum workflow foi iniciado. O HEAD do SDK permanece `707a79ff94657ac1633a9d36411eee82db5f62d1`; os testes de branches interiores continuam intactos. Nenhum APK foi produzido. A branch `save-state-frame-prototype` permanece intocada.
 
 Local deste registro: repositório `marcuscastrooutlok-web/Project-VeronicaX`, branch `android-arm64`, arquivo `CONTINUATION.md` na raiz.
+
+
+## 2026-12-04 — localização exata de EmitContext
+
+SDK: `marcuscastrooutlok-web/rexglue-sdk`, branch `test/ppc-interior-branch-targets`, HEAD de referência `707a79ff94657ac1633a9d36411eee82db5f62d1`.
+
+### Descoberta corrigindo a busca anterior
+
+A definição real de `EmitContext` está em `include/rex/codegen/function_types.h`, não em um header separado nem em `codegen_context.h`. O arquivo define o contexto com referências const para `BinaryView`, `RecompilerConfig` e `FunctionGraph`, mais `entryPoint`, `resolver` e ponteiro opcional `referenced`. Portanto, a declaração foi localizada e inspecionada diretamente na branch ativa; a observação anterior de que a definição ainda não tinha sido encontrada fica superada.
+
+Arquivos verificados nesta etapa:
+- `include/rex/codegen/function_types.h` — definição completa de `EmitContext` (blob `8c6772dff13f17420a3ff93e6cd2d1230d52c0dd`).
+- `include/rex/codegen/function_node.h` — assinatura `emitCpp(const EmitContext&) const` (blob `569acf295fb6ea316552c95c49ff736551514f9c`).
+- `src/codegen/codegen_writer.cpp` — construção agregada atual do contexto e chamada `fn->emitCpp(emitCtx)` (blob `a0484fb45e39a0ee0644db75c185b80a71338b87`).
+- `include/rex/codegen/config.h` — flags de localização pertencem a `RecompilerConfig` (blob `8200139a62d727f28389cfd0566d5fccfb57d8df`).
+
+### Próxima implementação segura
+
+As opções de emissão podem ser acrescentadas ao próprio `EmitContext` como campo opcional com valor padrão, preservando os inicializadores existentes (o writer atual usa inicialização agregada posicional). Antes de editar, conferir todos os inicializadores agregados de `EmitContext` e os consumidores em `BuilderContext`; adicionar campos somente ao final evita deslocar os argumentos existentes. O modo context-backed precisa ser explícito e aplicado aos acessores de registradores e aos caminhos SEH, sem alterar `RecompilerConfig` global. Ainda não foi feita alteração de produção: primeiro mapear todos os pontos de construção/consumo e projetar teste que demonstre a diferença na saída gerada.
+
+Nenhum workflow novo foi iniciado e nenhum APK foi produzido. A branch `save-state-frame-prototype` permanece intocada.
+
+Local deste registro: repositório `marcuscastrooutlok-web/Project-VeronicaX`, branch `android-arm64`, arquivo `CONTINUATION.md` na raiz.
