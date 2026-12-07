@@ -2538,3 +2538,46 @@ O único ponto de construção de `EmitContext` encontrado no pipeline é o writ
 Nenhum código de produção foi modificado nesta etapa; nenhum workflow foi disparado e nenhum APK foi produzido. A branch `save-state-frame-prototype` permanece intocada.
 
 Local deste registro: repositório `marcuscastrooutlok-web/Project-VeronicaX`, branch `android-arm64`, arquivo `CONTINUATION.md` na raiz.
+
+
+## 2026-12-07 — modo context-backed de registradores PPC e validação inicial
+
+SDK: `marcuscastrooutlok-web/rexglue-sdk`, branch `test/ppc-interior-branch-targets`.
+
+### Alteração de produção registrada
+
+- Commit `67ed9549278e403d9ed3deee03119a8cbe5e6e86`: adicionou `EmitContext::contextBackedRegisters`, com padrão `false`, e fez os acessores de GPR, FPR, VMX, CR, CTR, XER e reservation em `src/codegen/builders/context.cpp` ignorarem a localização em variáveis locais quando a opção está ativa.
+- Commit `aa5bd2a4198419396071fdea9d3aadce41c6e7ed`: ajuste de formatação no mesmo arquivo.
+- Commit `76f44e5941cd602bdf32f3323c71200e3b78b274`: último ajuste de clang-format no accessor VMX.
+- Os temporários `temp`, `vTemp`, `env` e `ea` continuam locais. A opção permanece desligada por padrão; a emissão normal não foi globalmente alterada.
+
+### CI confirmada no commit 76f44e
+
+- Lint & Format Check #38 — run `47731827383`: sucesso.
+- PPC codegen unit tests #28 — run `47731827356`: sucesso.
+- A CI confirma compilação/testes e formatação do estado atual. Ainda não existe teste unitário dedicado que exercite `contextBackedRegisters=true`; portanto, não declarar essa semântica especificamente coberta.
+- Esses workflows não integram a transferência de branches interiores, não registram endereços alternativos no dispatcher e não produzem APK.
+
+### Auditoria de SEH — risco identificado
+
+- `FunctionNode::emitCpp` em `src/codegen/function_graph.cpp` mantém fluxo especial de SEH, incluindo fechamento/captura, chamadas de handlers `__finally` e helper de restauração de registradores.
+- O grafo marca determinados funclets com `sharesRegisters()`; os caminhos de sincronização entre função e funclet pressupõem estado de registradores compartilhado.
+- Os acessores context-backed mudam a representação dos registradores arquiteturais para `ctx.*`, mas isso por si só não valida a interação com funclets, handlers, restauração de registradores ou estado auxiliar.
+- Decisão: não habilitar o modo context-backed em funções com SEH até auditar e testar esses caminhos. A opção continua opt-in e false por padrão.
+
+### Próxima etapa concreta
+
+1. Localizar o header exato que define `ppc_insn` e os includes usados pelos builders, para adicionar um teste direto dos acessores reais.
+2. Testar os dois modos com flags de localização ativados: modo legado deve produzir nomes/flags locais; modo context-backed deve produzir referências `ctx.*` e não marcar registradores arquiteturais como locais. Confirmar também que temporários não arquiteturais continuam locais.
+3. Rodar CI e registrar os resultados; depois auditar SEH/funclets e estado auxiliar (incluindo FPSCR/VSCR) antes de qualquer ativação na emissão de continuação.
+4. Só então prosseguir para API de emissão por endereço interior, registro de entradas alternativas e testes no dispatcher.
+
+### Estado e limites
+
+- HEAD confirmado do SDK nesta etapa: `76f44e5941cd602bdf32f3323c71200e3b78b274`.
+- Os testes existentes de branch interior `b` e `bc` continuam como regressão e não tiveram suas expectativas alteradas.
+- Não há ainda teste dedicado do novo flag, suporte funcional completo a branches interiores ou APK gerado.
+- A branch `save-state-frame-prototype` não foi modificada nem usada.
+- Não houve alteração no código do repositório Project-VeronicaX nesta etapa; este registro atualiza apenas a continuidade.
+
+Local deste registro: repositório `marcuscastrooutlok-web/Project-VeronicaX`, branch `android-arm64`, arquivo `CONTINUATION.md` na raiz.
