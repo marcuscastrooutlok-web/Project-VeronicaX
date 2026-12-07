@@ -2581,3 +2581,36 @@ SDK: `marcuscastrooutlok-web/rexglue-sdk`, branch `test/ppc-interior-branch-targ
 - Não houve alteração no código do repositório Project-VeronicaX nesta etapa; este registro atualiza apenas a continuidade.
 
 Local deste registro: repositório `marcuscastrooutlok-web/Project-VeronicaX`, branch `android-arm64`, arquivo `CONTINUATION.md` na raiz.
+
+
+## 2026-12-07 — testes diretos de registradores context-backed adicionados
+
+SDK: `marcuscastrooutlok-web/rexglue-sdk`, branch `test/ppc-interior-branch-targets`.
+
+### Alterações gravadas
+
+- Commit `c96f1b6ca86053afec8362be74a892fd33daf271`:
+  - Incluiu `src/codegen/builders/builder_context.h` e `<ppc.h>` no teste `tests/unit/codegen/codegen_writer_test.cpp`.
+  - Adicionou teste com os flags de localização ativados, cobrindo modo legado e modo `contextBackedRegisters=true`.
+  - No modo legado, verifica nomes locais e marcação dos flags locais para GPR/FPR/VMX/CR/CTR/XER/reservation.
+  - No modo context-backed, verifica referências `ctx.*`, ausência de marcação de registradores arquiteturais como locais e permanência dos temporários `temp`, `vTemp`, `env` e `ea` como locais.
+  - Os testes existentes de branches interiores permanecem inalterados.
+- Commit `e8c4140242f13716c9e8e261e5e38e1824f8fab8`:
+  - Adicionou `disasm` como dependência direta de `unit_tests` em `tests/unit/CMakeLists.txt`, pois o diretório de `ppc.h` é include privado de `rexcodegen` e é publicado pelo target `disasm`.
+
+### CI disparada — ainda pendente nesta atualização
+
+- PPC codegen unit tests #30 — run `47940149720`, commit `e8c4140242f13716c9e8e261e5e38e1824f8fab8`: estava `in_progress` na última consulta.
+- Lint & Format Check #40 — run `47940149519`, mesmo commit: estava `in_progress`.
+- Lint & Format Check #39 — run `47940141976`, commit `c96f1b6ca86053afec8362be74a892fd33daf271`: estava `in_progress`.
+- PPC codegen unit tests #29 — run `47940141918`, commit `c96f1b6ca86053afec8362be74a892fd33daf271`: estava `in_progress`.
+- Não registrar sucesso até consultar as conclusões finais. Caso algum workflow falhe, inspecionar o log e corrigir antes de prosseguir.
+
+### Limites mantidos
+
+- O teste cobre a escolha de expressão e a marcação dos registradores locais; não prova ainda a execução de uma continuação PPC real.
+- Não há ainda emissão de entrada alternativa por endereço interior, mapeamento de endereço interior no dispatcher, integração completa de branches ou APK.
+- A auditoria de SEH/funclets e estado auxiliar (FPSCR/VSCR) continua obrigatória antes de habilitar context-backed em funções reais de continuação.
+- A branch `save-state-frame-prototype` permanece intocada.
+
+Local deste registro: repositório `marcuscastrooutlok-web/Project-VeronicaX`, branch `android-arm64`, arquivo `CONTINUATION.md` na raiz.
