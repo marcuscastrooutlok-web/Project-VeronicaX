@@ -2614,3 +2614,15 @@ SDK: `marcuscastrooutlok-web/rexglue-sdk`, branch `test/ppc-interior-branch-targ
 - A branch `save-state-frame-prototype` permanece intocada.
 
 Local deste registro: repositório `marcuscastrooutlok-web/Project-VeronicaX`, branch `android-arm64`, arquivo `CONTINUATION.md` na raiz.
+
+
+## 2026-12-07 — Recuo do teste inválido de BuilderContext
+
+- SDK: `marcuscastrooutlok-web/rexglue-sdk`, branch `test/ppc-interior-branch-targets`.
+- CI dos commits de teste anteriores falhou por dois motivos concretos: clang-format na linha 384 de `tests/unit/codegen/codegen_writer_test.cpp`; compilação falhou na linha 402 porque `ppc_insn` é um tipo incompleto nesse contexto de teste.
+- Removido o teste que tentava instanciar diretamente `ppc_insn` (commit `02276cea2439f7762ec21c22b61b2a7db1898d9e`).
+- Removida a dependência direta `disasm` adicionada apenas para esse teste (commit `86f4fb1898022c9655ec62b6dc1d495ad2737385`).
+- O código de produção que introduz `EmitContext::contextBackedRegisters` permanece; a cobertura unitária específica desse modo ainda não foi estabelecida. Não declarar essa funcionalidade validada apenas com os testes anteriores.
+- A próxima validação deve aguardar os workflows disparados pelos commits corretivos e, depois, desenhar um teste sem exigir instância de `ppc_insn` incompleto. Não ativar context-backed para SEH/funclets antes da auditoria.
+- Nenhuma alteração na branch `save-state-frame-prototype`.
+- Nenhum APK foi produzido nesta etapa.
