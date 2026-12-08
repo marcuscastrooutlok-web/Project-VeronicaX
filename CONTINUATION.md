@@ -2643,3 +2643,18 @@ Correção aplicada:
 - A consulta imediata aos workflows associados ao commit `48ef70f2` ainda não retornou execuções. Portanto, a validação CI desse commit está pendente e não deve ser descrita como aprovada.
 
 Estado técnico permanece: `contextBackedRegisters` existe no código de produção, mas ainda não tem teste dedicado aprovado. Não há suporte completo de transferência para branches interiores, nem APK produzido. Não ativar o modo para SEH/funclets antes da auditoria. Branch `save-state-frame-prototype` permanece intocada.
+
+
+## 2026-12-08 — Resultado dos workflows PPC #33/#43
+
+SDK: `marcuscastrooutlok-web/rexglue-sdk`, branch `test/ppc-interior-branch-targets`.
+
+Commit validado: `48ef70f2c6283630c71bf90d14338415bba14059`.
+
+- PPC codegen unit tests #33, run `47951959006`: **success**. A remoção dos includes residuais resolveu o erro de compilação que impedia o alvo de testes.
+- Lint & Format Check #43, run `47951959058`: **failure**, apontando formatação em `tests/unit/codegen/codegen_writer_test.cpp:380` (fechamento final do arquivo).
+
+Correção subsequente:
+- Commit `33f239d2b0ee14b2cc9f987e9879e55b0b4d2868`: normalizado o final do arquivo para uma única quebra de linha. Workflows desse commit ainda precisam ser consultados; não presumir aprovação.
+
+O teste específico de `contextBackedRegisters` continua pendente. O CI #33 valida a compilação e os testes existentes, não o comportamento novo dessa opção. Nenhum APK foi produzido; branches interiores ainda não estão integradas de ponta a ponta. Não ativar o modo para SEH/funclets sem auditoria. Branch `save-state-frame-prototype` não foi modificada.
