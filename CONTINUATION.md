@@ -2626,3 +2626,20 @@ Local deste registro: repositório `marcuscastrooutlok-web/Project-VeronicaX`, b
 - A próxima validação deve aguardar os workflows disparados pelos commits corretivos e, depois, desenhar um teste sem exigir instância de `ppc_insn` incompleto. Não ativar context-backed para SEH/funclets antes da auditoria.
 - Nenhuma alteração na branch `save-state-frame-prototype`.
 - Nenhum APK foi produzido nesta etapa.
+
+
+## 2026-12-07 — Correção adicional dos testes PPC após CI
+
+Repositório SDK: `marcuscastrooutlok-web/rexglue-sdk`  
+Branch: `test/ppc-interior-branch-targets`
+
+Após os commits corretivos `02276ce` e `86f4fb1`, foram consultados os workflows do commit `86f4fb1`:
+
+- PPC codegen unit tests #32, run `47948444081`: falhou na compilação porque `tests/unit/codegen/codegen_writer_test.cpp:29` ainda incluía `<ppc.h>`, cabeçalho não encontrado nesse alvo (`fatal error: 'ppc.h' file not found`).
+- Lint & Format Check #42, run `47948444054`: falhou por formatação em `tests/unit/codegen/codegen_writer_test.cpp:384`.
+
+Correção aplicada:
+- Commit `48ef70f2c6283630c71bf90d14338415bba14059`: removidos os includes residuais de `codegen/builders/builder_context.h` e `<ppc.h>` do teste, pois o teste que os utilizava foi removido.
+- A consulta imediata aos workflows associados ao commit `48ef70f2` ainda não retornou execuções. Portanto, a validação CI desse commit está pendente e não deve ser descrita como aprovada.
+
+Estado técnico permanece: `contextBackedRegisters` existe no código de produção, mas ainda não tem teste dedicado aprovado. Não há suporte completo de transferência para branches interiores, nem APK produzido. Não ativar o modo para SEH/funclets antes da auditoria. Branch `save-state-frame-prototype` permanece intocada.
