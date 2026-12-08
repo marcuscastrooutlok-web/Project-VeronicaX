@@ -2658,3 +2658,22 @@ Correção subsequente:
 - Commit `33f239d2b0ee14b2cc9f987e9879e55b0b4d2868`: normalizado o final do arquivo para uma única quebra de linha. Workflows desse commit ainda precisam ser consultados; não presumir aprovação.
 
 O teste específico de `contextBackedRegisters` continua pendente. O CI #33 valida a compilação e os testes existentes, não o comportamento novo dessa opção. Nenhum APK foi produzido; branches interiores ainda não estão integradas de ponta a ponta. Não ativar o modo para SEH/funclets sem auditoria. Branch `save-state-frame-prototype` não foi modificada.
+
+
+
+## 2026-12-08 — CI confirmada após correção de formatação
+
+SDK: `marcuscastrooutlok-web/rexglue-sdk`, branch `test/ppc-interior-branch-targets`.
+
+Commit avaliado: `33f239d2b0ee14b2cc9f987e9879e55b0b4d2868`.
+
+- Lint & Format Check #44, run `47955397500`: **success**.
+- PPC codegen unit tests #34, run `47955397534`: **success**.
+- A correção no final de `tests/unit/codegen/codegen_writer_test.cpp` eliminou a falha de formatação.
+- Esses resultados confirmam lint, compilação e testes unitários existentes no commit; não confirmam ainda o comportamento de `EmitContext::contextBackedRegisters=true`, pois o teste direto anterior foi removido devido ao tipo incompleto `ppc_insn`.
+
+### Próximo passo técnico
+
+Evitar reinstanciar `BuilderContext` no teste. Extrair a decisão de localização para uma função/helper pequeno e testável que receba o tipo de registrador, índice, flags de configuração e `contextBackedRegisters`; fazer os acessores reais usarem esse helper e testar a matriz legado/context-backed sem depender de `ppc_insn`. O teste deve comprovar que context-backed prevalece sobre os flags de localização para registradores arquiteturais, enquanto temporários continuam locais. Manter o modo desabilitado por padrão e não habilitá-lo em SEH/funclets até auditoria específica.
+
+Estado: nenhum APK; nenhuma integração completa de branch interior no dispatcher. A branch `save-state-frame-prototype` permanece intocada.
