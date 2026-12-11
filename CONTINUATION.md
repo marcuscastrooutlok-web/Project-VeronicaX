@@ -2779,3 +2779,16 @@ Ambos estavam `in_progress` na última consulta. Atenção: os workflows foram a
 Nenhuma mudança foi feita na branch `save-state-frame-prototype`. Nenhum APK foi gerado. A implementação Android ainda não foi iniciada; esta etapa continua restrita à validação do SDK e das regras de registradores PPC.
 
 Local deste registro: `marcuscastrooutlok-web/Project-VeronicaX`, branch `android-arm64`, arquivo `CONTINUATION.md`.
+
+
+### 2026-12-11 — segundo ajuste de clang-format e nova validação
+
+A execução Lint #71, associada ao commit `5bb5b1e83be0227baab05c286ff0c864bdd6619d`, ainda falhou no helper `builder_context.h`. O log apontou desalinhamento dos operandos nas expressões FPR/VMX; a chamada VMX em `context.cpp` não voltou a aparecer como erro.
+
+Foi enviado o commit `652540a9670496d1f8dc344f98cd6a70dab6c140` para alinhar as expressões FPR/VMX conforme o diagnóstico do clang-format.
+
+- Lint & Format Check #72 — run `48693111113`: **queued** na última consulta.
+- PPC tests #61 — run `48693024489`: ainda `in_progress` na última consulta; esse run foi criado antes do último ajuste de formatação e não substitui a validação do commit atual.
+- A CI precisa ser consultada novamente. Não declarar aprovado até o Lint #72 terminar com sucesso e haver testes PPC executados para o código final.
+
+Local deste registro: `marcuscastrooutlok-web/Project-VeronicaX`, branch `android-arm64`, arquivo `CONTINUATION.md`.
