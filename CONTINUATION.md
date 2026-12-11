@@ -2805,3 +2805,13 @@ A consulta posterior confirmou:
 Na última consulta, ainda não havia execução de workflow associada ao commit `110328d`; portanto, a correção **não está validada**. A próxima ação é consultar o GitHub Actions desse commit, confirmar o Lint e executar/confirmar os testes PPC sobre o mesmo estado final. Não integrar a mudança ao projeto Android nem gerar APK nesta etapa.
 
 Local deste registro: `marcuscastrooutlok-web/Project-VeronicaX`, branch `android-arm64`, arquivo `CONTINUATION.md`.
+
+
+### CI — commit `110328d6668e0bb698c27561946f510d4566d4fe`
+
+- Lint & Format Check #73 — run `48695843117`: o passo `Check C/C++ formatting` falhou. O log aponta quatro linhas (45, 52, 53 e 54) em `src/codegen/builders/builder_context.h`.
+- PPC codegen unit tests #63 — run `48695843021`: ainda em execução na última consulta; não declarar resultado.
+- A tentativa de correção anterior não resolveu a formatação. Próxima ação: obter/aplicar a saída exata do clang-format configurado pelo repositório (Google style, ColumnLimit 100, ContinuationIndentWidth 4, AlignOperands Align) e validar novamente. Evitar novas alterações manuais por tentativa e erro.
+- Nenhuma integração Android ou geração de APK ocorreu. A branch `save-state-frame-prototype` continua intocada.
+
+Local: `marcuscastrooutlok-web/Project-VeronicaX`, branch `android-arm64`, `CONTINUATION.md`.
