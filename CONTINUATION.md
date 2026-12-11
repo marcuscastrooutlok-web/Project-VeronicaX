@@ -3150,3 +3150,35 @@ Inspeção da branch SDK `test/ppc-interior-branch-targets` localizou uma infrae
 **Plano de prova revisado:** primeiro adicionar uma primitiva independente e pequena para o loop de PC/frame e seus testes em `function_dispatcher_test.cpp`, usando callbacks C++ simples que simulem blocos. Provar: (1) ciclo entre dois PCs por muitas iterações sem chamadas recursivas; (2) tail transfer para endereço interior mantendo o mesmo frame; (3) `CallGuest`/`ReturnGuest` com retorno ao PC seguinte; (4) `Trap` para PC desconhecido. Depois conectar essa primitiva ao codegen, convertendo os testes `InteriorBranchFixture` de expectativa unresolved para expectativa de transferência apenas quando o código gerado realmente usar a nova API. A prova simulada não substitui o teste de C++ gerado; ambos serão necessários.
 
 **Limite importante:** essa etapa apenas mapeou a infraestrutura. Não alterou código, testes, workflow, runtime ou APK; nenhum teste foi executado. O HEAD da branch SDK precisa ser reconfirmado antes de qualquer patch. `context_backed_registers` permanece desativado e Save Game/cheats não foi tocado.
+
+
+### Auditoria da execução real do FunctionDispatcher — 2026-12-11
+
+SDK consultado: `marcuscastrooutlok-web/rexglue-sdk`, branch `test/ppc-interior-branch-targets`, HEAD confirmado `75ddfa3d6a1704cb1a3b698525e84db193c4d1c2`.
+
+Arquivos lidos diretamente:
+- `src/system/function_dispatcher.cpp`
+- `include/rex/system/function_dispatcher.h`
+- `include/rex/ppc/func.h`
+- `include/rex/ppc/context.h`
+- `include/rex/system/thread_state.h`
+- `tests/unit/system/function_dispatcher_test.cpp`
+- `tests/unit/CMakeLists.txt`
+- `src/codegen/builders/control_flow.cpp`
+- `src/codegen/builders/builder_context.h`
+
+**Confirmação da execução atual:**
+- `FunctionDispatcher::Execute(ThreadState*, address)` resolve um `PPCFunc*` por lookup exato, vincula o `ThreadState`, reserva espaço na stack PPC, define LR sentinela, chama diretamente `fn(*ctx, memory_->virtual_membase())` e restaura LR/stack.
+- O dispatcher não mantém PC guest corrente, pilha de frames PPC, endereço de retorno guest ou loop de continuação.
+- `PPCFunc` é somente `void(PPCContext&, uint8_t*)`; não retorna um resultado de fluxo.
+- `PPCContext` contém registradores arquiteturais e `last_indirect_target`, mas não um PC/estado de continuação.
+- `GetFunction` faz lookup exato; registrar um endereço interior não fornece por si só o corpo C++ correto para aquele endereço.
+- Os testes existentes em `function_dispatcher_test.cpp` cobrem alocação/limpeza de thunks, registro de funções e restauração de contexto em traps. Não existe hoje uma API de execução por blocos que esses testes possam exercitar.
+
+**Decisão sobre o primeiro protótipo:** não adicionar uma tabela de callbacks fictícia ao dispatcher apenas para provar um loop artificial. Isso testaria um mecanismo novo sem conexão com `PPCFunc`, builders ou código gerado e poderia dar falsa confiança. O teste de ciclo sem crescimento da pilha só será válido quando o caminho de execução real do código recompilado passar pelo novo protocolo.
+
+**Bloqueio arquitetural concreto:** a menor implementação real precisa introduzir um contrato de execução com PC guest e resultado de transferência, integrar esse contrato ao tipo de unidade gerada e ao runtime, e converter os builders de fluxo (`b`, `bc`, `bl`, `blr`, `bctr`/indiretos) para produzir transições compatíveis. Também será necessário definir a propriedade do frame PPC e como chamadas guest/imports, temporários de emissão, hooks, SEH e `setjmp/longjmp` atravessam as fronteiras. A API atual não permite implementar somente o loop no dispatcher sem antes definir essa interface com o codegen.
+
+**Próxima etapa correta:** desenhar a interface mínima entre código gerado e runtime (tipo de bloco executável, resultado de transição e proprietário do frame), usando a fixture `InteriorBranchFixture` como teste de aceitação. O primeiro teste deve executar código gerado de verdade, demonstrar um ciclo de dois blocos sem recursão C++, uma transferência para endereço interior sem executar o prefixo, e chamada/retorno PPC. Somente depois implementar a interface e converter os testes unresolved existentes. Manter SEH e `setjmp/longjmp` explicitamente fora do primeiro escopo, sem quebrar seus caminhos atuais.
+
+Nenhum código do SDK, teste ou workflow foi alterado; nenhum teste/CI/build Android/APK foi executado. `context_backed_registers` permanece desativado globalmente. A branch de Save Game/cheats não foi tocada.
