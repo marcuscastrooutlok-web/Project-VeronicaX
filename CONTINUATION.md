@@ -2847,3 +2847,27 @@ A correção de formatação está validada; não houve mudança funcional nos h
 Próximo trabalho: retomar a auditoria de registradores auxiliares (VSCR/FPSCR), SEH/funclets e a implementação de entrada/dispatch para branches interiores. Manter `context_backed_registers` desativado no manifesto Android até concluir essas verificações. A branch `save-state-frame-prototype` permanece intocada.
 
 Local deste registro: `marcuscastrooutlok-web/Project-VeronicaX`, branch `android-arm64`, arquivo `CONTINUATION.md`.
+
+
+## 2026-12-11 — auditoria direta do código de context-backed e funclets
+
+SDK inspecionado: `marcuscastrooutlok-web/rexglue-sdk`, branch `test/ppc-interior-branch-targets`, HEAD `75ddfa3d6a1704cb1a3b698525e84db193c4d1c2`.
+
+### Código confirmado
+
+- `src/codegen/builders/context.cpp`: os acessores `r()`, `f()`, `v()`, `cr()`, `ctr()`, `xer()` e `reserved()` retornam campos `ctx.*` quando `emitCtx.contextBackedRegisters` está ativo; caso contrário, aplicam as regras de localização configuradas. Os temporários `temp`, `vTemp`, `env` e `ea` continuam locais.
+- `src/codegen/builders/builder_context.h`: os helpers de política GPR/FPR/VMX continuam isolados e testáveis; a política de FPR/VMX considera os registradores não voláteis e `sharesRegisters()`.
+- `src/codegen/function_graph.cpp`: `markFuncletRegisterSharing()` obtém handlers/filtros SEH e ações de unwind/handlers C++ a partir das tabelas de exceção; reúne os intervalos dos funclets e marca os nós contidos nesses intervalos com `setSharesRegisters(true)`. A intenção documentada é preservar o frame/registradores não voláteis herdados do owner.
+- A inspeção confirma a implementação do algoritmo de marcação, mas ainda não comprova quando ele é chamado em relação à descoberta, geração e selagem das funções. Essa ordem precisa ser rastreada antes de confiar na proteção de funclets.
+- O trecho de `function_graph.cpp` não contém acessos a FPSCR/VSCR; a emissão do wrapper/função aparece em outra parte do SDK. Não há evidência suficiente nesta inspeção para declarar VSCR auditado ou FPSCR completamente seguro em todos os caminhos.
+
+### Próxima ação técnica
+
+1. Rastrear todos os chamadores de `markFuncletRegisterSharing()` e confirmar que a marcação ocorre após a descoberta das funções/escopos e antes da geração/decisão de localização dos registradores.
+2. Localizar e auditar todos os caminhos de leitura/escrita de FPSCR e VSCR, incluindo hooks e helpers VMX; acrescentar testes apenas onde a semântica estiver demonstrada.
+3. Manter `context_backed_registers` desativado no manifesto Android até concluir essa verificação e os testes de código gerado.
+4. Retomar a entrada/dispatch de branches interiores; não há ainda suporte completo nem APK confirmado.
+
+Nenhuma alteração funcional foi feita no SDK ou no projeto nesta auditoria. Nenhum APK foi gerado. A branch `save-state-frame-prototype` permanece intocada.
+
+Local deste registro: `marcuscastrooutlok-web/Project-VeronicaX`, branch `android-arm64`, arquivo `CONTINUATION.md` na raiz.
