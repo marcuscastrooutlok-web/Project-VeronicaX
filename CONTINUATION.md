@@ -2929,3 +2929,17 @@ Local: `marcuscastrooutlok-web/Project-VeronicaX`, branch `android-arm64`, arqui
 Próximo passo: inspecionar os testes Catch2 existentes e os tipos `Block`/`FunctionNode`; então adicionar um teste que registre duas funções, marque blocos válidos e crie um branch cujo destino esteja dentro do intervalo da segunda função, mas não em sua entrada. O teste deve demonstrar o resultado atual e orientar a definição de alternate entry/dispatcher antes de qualquer mudança de produção.
 
 Local deste registro: `marcuscastrooutlok-web/Project-VeronicaX`, branch `android-arm64`, arquivo `CONTINUATION.md` na raiz.
+
+### Correção de inventário — testes de branch interior já existentes no SDK (2026-12-11)
+
+- A inspeção completa de `tests/unit/codegen/codegen_writer_test.cpp` revelou que o SDK já contém `InteriorBranchFixture` e testes explícitos para branches a endereço interior de outra função.
+- O teste `Unconditional branch to another function's interior is currently unresolved` usa `b +8` de `0x82000000` para `0x82000008`, sendo este o segundo bloco/instrução da função iniciada em `0x82000004`. Verifica a emissão da mensagem `Unresolved call from 0x82000000 to 0x82000008`.
+- O teste `Conditional branch to another function's interior is currently unresolved` usa `beq +8` para o mesmo destino e verifica `Unresolved branch from 0x82000000 to 0x82000008`.
+- O mesmo arquivo contém teste da transferência PPC para `b` e `bc`, incluindo destino de branch, condição não tomada e sinalização de escrita em LR.
+- Portanto, a anotação anterior de que não havia teste dedicado estava incompleta: o teste não fica em arquivo próprio de FunctionGraph, mas já existe no teste de integração do CodegenWriter. Não criar duplicatas.
+- O fixture constrói duas funções: uma função de origem com 4 bytes e função-alvo com 8 bytes; o destino interior é `base + 4` da função-alvo. Ambas são descobertas e seladas antes de chamar `CodegenWriter::write(true)`.
+- Nenhuma alteração funcional foi feita no SDK. A inspeção foi estática; não foi executado CI nesta etapa. Nenhum APK gerado.
+
+Próxima ação: rastrear `CodegenWriter`/emissão e `FunctionGraph::classifyTarget` para descobrir se o endereço interior está sendo descartado por falta de ownership de bloco ou por ausência de representação de alternate entry. A solução precisa manter o destino como fluxo de execução PPC com o mesmo contexto, e não transformá-lo automaticamente em chamada de função.
+
+Local deste registro: `marcuscastrooutlok-web/Project-VeronicaX`, branch `android-arm64`, arquivo `CONTINUATION.md`.
