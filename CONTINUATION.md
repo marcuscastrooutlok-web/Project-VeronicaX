@@ -3135,3 +3135,18 @@ A inspeção foi aprofundada em `src/codegen/builders/context.cpp`, `control_flo
 **Fixture existente:** `InteriorBranchFixture` já monta duas funções (chamador de 4 bytes e alvo de 8 bytes) e os testes atuais esperam falha para `b` e `beq` ao segundo word da segunda função. A fixture ainda não executa o C++ gerado; verifica texto emitido. Para validar sem crescimento de stack será necessário um teste de runtime/execução do dispatcher, não apenas uma asserção de string. Próximo passo é localizar a infraestrutura de testes de runtime e propor um teste unitário isolado do loop de frames antes de converter os testes de regressão atuais.
 
 Nenhuma alteração no SDK, testes, runtime ou APK foi realizada nesta etapa. Nenhum CI/build foi executado. `context_backed_registers` permanece desativado; Save Game/cheats continua intocado.
+
+
+### Mapeamento da infraestrutura de testes do runtime — 2026-12-11
+
+Inspeção da branch SDK `test/ppc-interior-branch-targets` localizou uma infraestrutura de testes adequada para começar a prova isolada:
+
+- `tests/unit/CMakeLists.txt` já compila `tests/unit/system/function_dispatcher_test.cpp` no executável `unit_tests`, linkado a `rexruntime`, `rexcodegen` e Catch2. Não é necessário criar um novo target de teste para uma primeira prova do runtime.
+- `tests/unit/system/function_dispatcher_test.cpp` já cria `FunctionDispatcher`, `ThreadState`, `PPCContext`, registra funções C++ e testa dispatch/trap/restauração de registradores. É o local mais natural para testar uma nova primitiva de execução/transferência, caso a API pertença ao runtime.
+- `FunctionDispatcher::Execute(ThreadState*, address)` atualmente faz lookup exato, ajusta stack e LR sentinela, chama um único `PPCFunc` e restaura stack/LR. `Execute` não implementa uma pilha de frames PPC guest nem loop de PC.
+- `tests/unit/codegen/codegen_writer_test.cpp` contém a `InteriorBranchFixture` e os dois testes de regressão que atualmente esperam unresolved. A fixture só gera e inspeciona C++; não executa código recompilado. Os testes de semântica `EvaluateBranchTransfer` são puros e cobrem parte de `b`/`bc`, mas não provam execução ou pilha.
+- `tests/unit/CMakeLists.txt` agrupa todos os testes de runtime e codegen no mesmo binário Catch2; os testes são descobertos por `catch_discover_tests` e recebem timeout de 60 segundos.
+
+**Plano de prova revisado:** primeiro adicionar uma primitiva independente e pequena para o loop de PC/frame e seus testes em `function_dispatcher_test.cpp`, usando callbacks C++ simples que simulem blocos. Provar: (1) ciclo entre dois PCs por muitas iterações sem chamadas recursivas; (2) tail transfer para endereço interior mantendo o mesmo frame; (3) `CallGuest`/`ReturnGuest` com retorno ao PC seguinte; (4) `Trap` para PC desconhecido. Depois conectar essa primitiva ao codegen, convertendo os testes `InteriorBranchFixture` de expectativa unresolved para expectativa de transferência apenas quando o código gerado realmente usar a nova API. A prova simulada não substitui o teste de C++ gerado; ambos serão necessários.
+
+**Limite importante:** essa etapa apenas mapeou a infraestrutura. Não alterou código, testes, workflow, runtime ou APK; nenhum teste foi executado. O HEAD da branch SDK precisa ser reconfirmado antes de qualquer patch. `context_backed_registers` permanece desativado e Save Game/cheats não foi tocado.
