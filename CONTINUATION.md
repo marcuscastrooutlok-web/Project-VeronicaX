@@ -2992,3 +2992,18 @@ Nenhum código de produção ou teste foi alterado no SDK nesta etapa; não foi 
 Próximo passo: desenhar e testar a emissão de uma entrada alternativa para o fixture já existente em `tests/unit/codegen/codegen_writer_test.cpp`, usando o destino interior `0x82000008). Primeiro cobrir transferência incondicional, branch condicional tomado/não tomado, LR para `bl` e persistência de registradores entre entrada original e alternativa. Só depois integrar o registro no template gerado.
 
 Local deste registro: `marcuscastrooutlok-web/Project-VeronicaX`, branch `android-arm64`, arquivo `CONTINUATION.md` na raiz.
+
+
+### Contrato de transferência PPC e preparação do teste de entrada alternativa — 2026-12-11
+
+SDK: `marcuscastrooutlok-web/rexglue-sdk`, branch `test/ppc-interior-branch-targets`.
+
+- Reabertos os testes existentes em `tests/unit/codegen/codegen_writer_test.cpp`: o fixture `InteriorBranchFixture` já constrói o cenário exato, com função de origem de 4 bytes em `0x82000000`, função-alvo em `0x82000004` e destino interior `0x82000008`. Os testes atuais verificam a saída fatal/unresolved; portanto, a base para converter esses testes em expectativas de entrada alternativa já está pronta.
+- A inspeção de `src/codegen/builders/control_flow.cpp` confirma a semântica atual: `build_b()` trata destino classificado como Function/Import como chamada seguida de `return`; destino Unknown fora da função também cai em chamada não resolvida. `build_bl()` grava `ctx.lr = CIA + 4` antes de classificar o destino e, se Unknown, gera fatal. O builder de `bl` já atualiza LR antes do encaminhamento, o que deve ser preservado no futuro caminho alternativo.
+- `EmitContext::contextBackedRegisters` é copiado de `RecompilerConfig::contextBackedRegisters` em `CodegenWriter::write()`. Os helpers `ShouldLocalizeGpr/Fpr/Vmx` em `src/codegen/builders/builder_context.h` só permitem variáveis locais quando context-backed está desligado. Assim, o modo de contexto é uma política de emissão por geração, não uma propriedade automaticamente aplicada só ao bloco alternativo. Não ativá-lo globalmente sem medir impacto e testar a suíte de geração.
+- O template `resources/templates/codegen/register_cpp.inja` registra apenas as funções contidas em `functions` por `registrar->SetFunction(address, name)`; o writer constrói essa lista a partir dos FunctionNodes. Uma implementação completa precisará representar as entradas alternativas no modelo de saída do writer/template, além de emitir os corpos de bloco correspondentes. O dispatcher pode registrar os endereços, mas não cria os trampolins nem os corpos C++.
+- Semântica que os testes de produção devem impor: `b` para entrada alternativa transfere o controle sem retorno ao ponto de origem; `bc` só transfere quando a condição é satisfeita e, quando não tomada, continua em CIA+4; `bl` grava LR=CIA+4 antes de transferir e deve retornar ao fluxo chamador quando o bloco-alvo terminar em `blr`. Os registradores PPC vivos precisam estar compartilhados via `PPCContext` na fronteira.
+
+Nenhum código foi alterado e nenhum teste/CI foi executado nesta etapa de inspeção. Nenhum APK foi gerado. Próximo passo de implementação: adicionar representação explícita de entradas alternativas derivadas de destinos que correspondam a início de bloco validado, gerar um corpo de entrada que execute a partir desse bloco com contexto compartilhado e acrescentar o registro address→PPCFunc ao template; então converter os dois testes atuais de unresolved para testes de comportamento gerado e adicionar o caso `bl`.
+
+Local: `marcuscastrooutlok-web/Project-VeronicaX`, branch `android-arm64`, arquivo `CONTINUATION.md`.
