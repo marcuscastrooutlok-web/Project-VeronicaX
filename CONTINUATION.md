@@ -2943,3 +2943,18 @@ Local deste registro: `marcuscastrooutlok-web/Project-VeronicaX`, branch `androi
 Próxima ação: rastrear `CodegenWriter`/emissão e `FunctionGraph::classifyTarget` para descobrir se o endereço interior está sendo descartado por falta de ownership de bloco ou por ausência de representação de alternate entry. A solução precisa manter o destino como fluxo de execução PPC com o mesmo contexto, e não transformá-lo automaticamente em chamada de função.
 
 Local deste registro: `marcuscastrooutlok-web/Project-VeronicaX`, branch `android-arm64`, arquivo `CONTINUATION.md`.
+
+### Rastreamento da emissão — por que o branch interior falha (2026-12-11)
+
+SDK: `marcuscastrooutlok-web/rexglue-sdk`, branch `test/ppc-interior-branch-targets`.
+
+- `FunctionGraph::classifyTarget()` só reconhece import, entrada exata de função, destino dentro da própria função chamadora, ou `Unknown`. Não consulta `getFunctionContaining(target)` para reconhecer que o destino pertence a outra função.
+- `tryResolveFunction()` tenta label interno da função de origem, entrada exata e import. Não tenta localizar a função proprietária do endereço interior.
+- Em `build_b()`, `Unknown` fora do intervalo da função chamadora cai em `ctx.emit_function_call(target)`; como não há CallTarget para endereço interior, o caminho gera chamada não resolvida e retorno. Em `build_bl()`, `Unknown` gera fatal de chamada não resolvida.
+- `FunctionNode::emitCpp()` coleta labels a partir de branches, mas emite instruções percorrendo somente os blocos pertencentes àquele FunctionNode. Portanto, adicionar apenas um label no chamador não emite o código que está no bloco da função-alvo.
+- A falha não é apenas ausência de classificação: falta uma representação de entrada alternativa no proprietário do bloco e uma forma de encaminhar o fluxo para esse ponto sem perder o contexto PPC. Para branch sem LK, deve ser transferência de fluxo (não chamada com retorno); para branch com LK, o LR deve permanecer atualizado como o builder já faz.
+- Não foi alterado código de produção. Nenhum teste foi executado nesta etapa; nenhuma compilação APK. O registro de teste anterior foi corrigido e complementado.
+
+Próxima decisão técnica: avaliar se a entrada alternativa pode ser emitida como função/dispatcher dedicado que recebe o mesmo `PPCContext`, ou se o gerador precisa consolidar os blocos em uma unidade de fluxo compartilhada. Antes de implementar, verificar macros de chamada/definição de função e a convenção de `ctx` no runtime; não resolver com chamada comum sem confirmar a semântica de retorno.
+
+Local: `marcuscastrooutlok-web/Project-VeronicaX`, branch `android-arm64`, arquivo `CONTINUATION.md`.
