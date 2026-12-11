@@ -3102,3 +3102,36 @@ Nova inspeção da branch SDK `marcuscastrooutlok-web/rexglue-sdk:test/ppc-inter
 Nenhum código de produção ou teste foi alterado; nenhum CI, build Android ou APK foi executado. Configuração global context_backed_registers permanece desativada. Branch de Save Game/cheats permanece intocada.
 
 Registro: `marcuscastrooutlok-web/Project-VeronicaX`, branch `android-arm64`, `CONTINUATION.md`.
+
+
+### Especificação preliminar do protocolo de fluxo PPC — 2026-12-11
+
+A inspeção foi aprofundada em `src/codegen/builders/context.cpp`, `control_flow.cpp`, `builder_context.h`, `FunctionDispatcher` e na fixture `InteriorBranchFixture` da branch SDK `test/ppc-interior-branch-targets`.
+
+**Comportamento real dos builders hoje:**
+- `emit_function_call()` chama funções e imports diretamente como `name(ctx, base)`. Também contém semântica especial para `setjmp`/`longjmp` e helpers SEH.
+- `emit_conditional_branch()` faz `goto` para label local; branch condicional para outra função chama a função e retorna quando a condição é verdadeira.
+- `build_b()` emite chamada + `return` para função/import; `build_bl()` define LR e faz chamada normal sem retorno imediato; `blr` retorna do C++ atual.
+- `bctr` com jump table usa `switch`; casos locais fazem `goto`, destinos de função fazem chamada e `return`.
+- `FunctionDispatcher::Execute()` também chama o `PPCFunc` registrado diretamente e prepara/restaura LR e stack. `GetFunction()` é lookup exato; não existe hoje uma API de transferência de controle para endereço interior.
+
+**Implicação para o protocolo:** uma enumeração de resultado isolada (Continue/Call/Return/TailTransfer/Trap) não basta se cada `PPCFunc` mantiver seu próprio estado temporário local. Para que `b` inter-função preserve o frame PPC sem empilhar uma chamada C++ e sem perder valores temporários, a execução precisa ter um dono de frame explícito. A hipótese mais consistente é um `PPCExecutionFrame`/estado de execução que carregue pelo menos PC guest, contexto arquitetural e estado de retorno PPC; unidades de bloco retornam um resultado tipado ao loop dono do frame. Chamadas `bl` empilham um retorno guest (LR/PC de continuação) ou entram em uma função chamada com protocolo equivalente; `blr` consome esse retorno. Branch `b`/tail transfer apenas troca PC dentro do mesmo frame. Imports e chamadas do host exigem uma transição `CallHost`/callback cuidadosamente definida.
+
+**Protocolo candidato para prova, ainda não aprovado para produção:**
+- `Continue(next_pc)`: segue para outro bloco no mesmo frame, sem chamada C++ recursiva.
+- `CallGuest(target, return_pc)`: cria/ativa frame PPC chamado e registra retorno guest.
+- `ReturnGuest`: retorna ao PC guest salvo pelo `bl`/LR conforme ABI PPC.
+- `TailTransfer(target)`: troca PC dentro do mesmo frame, inclusive para interior de outro FunctionNode.
+- `CallImport(target)` ou `CallHost(target)`: executa import/host e retoma no PC de continuação.
+- `Trap(reason, guest_pc)`: destino não resolvido/inválido com diagnóstico preciso.
+
+**Cuidados que bloqueiam implementação imediata:**
+- `contextBackedRegisters` só garante persistência de registradores arquiteturais selecionados. Temporários gerados (`temp`, `vTemp`, `ea`, `env`) e estado de CSR ainda exigem análise de live ranges ou materialização por bloco.
+- `setjmp`/`longjmp` dependem de salvar/restaurar `PPCContext` e estado de retorno; não podem ser tratados como uma chamada comum.
+- SEH funclets podem compartilhar registradores localizados com o proprietário; o dispatcher precisa preservar essa semântica.
+- Hooks podem retornar, saltar ou alterar o fluxo; jump tables e `bctr` precisam produzir transições equivalentes.
+- O `FunctionDispatcher` público atual recebe apenas `PPCFunc` e não conhece unidades de bloco nem uma pilha de frames guest; integrar o novo mecanismo exigirá uma interface explícita entre codegen e runtime.
+
+**Fixture existente:** `InteriorBranchFixture` já monta duas funções (chamador de 4 bytes e alvo de 8 bytes) e os testes atuais esperam falha para `b` e `beq` ao segundo word da segunda função. A fixture ainda não executa o C++ gerado; verifica texto emitido. Para validar sem crescimento de stack será necessário um teste de runtime/execução do dispatcher, não apenas uma asserção de string. Próximo passo é localizar a infraestrutura de testes de runtime e propor um teste unitário isolado do loop de frames antes de converter os testes de regressão atuais.
+
+Nenhuma alteração no SDK, testes, runtime ou APK foi realizada nesta etapa. Nenhum CI/build foi executado. `context_backed_registers` permanece desativado; Save Game/cheats continua intocado.
