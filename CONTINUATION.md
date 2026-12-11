@@ -2881,3 +2881,21 @@ Local deste registro: `marcuscastrooutlok-web/Project-VeronicaX`, branch `androi
 - A busca nos builders `floating_point.cpp`, `vector.cpp`, `system.cpp` e `control_flow.cpp` não encontrou acesso explícito a VSCR. Portanto, não declarar VSCR coberto: falta localizar a estrutura PPC de contexto e determinar se VSCR é implementado, omitido ou tratado por helpers fora desses builders. Também falta verificar a semântica/implementação interna de FPSCR flush mode, não apenas os pontos de emissão.
 
 Nenhum código funcional alterado; nenhuma compilação APK. Próximo foco: localizar definição/implementação de `PPCFPSCRRegister` e do contexto PPC, procurar VSCR no repositório inteiro e adicionar cobertura/testes quando houver caminho real demonstrado.
+
+
+### Complemento da auditoria — definição PPC de FPSCR/VSCR (2026-12-11)
+
+SDK verificado: `marcuscastrooutlok-web/rexglue-sdk`, branch `test/ppc-interior-branch-targets`, HEAD `75ddfa3d6a1704cb1a3b698525e84db193c4d1c2`.
+
+- `include/rex/ppc/context.h` contém a definição completa de `PPCFPSCRRegister` (`FPSCRRegister`) e o campo `PPCContext::fpscr`.
+- A implementação FPSCR separa bits controlados pelo guest (`RoundMaskVal` e `FlushMask`) da política do host. `restoreGuestBits()` restaura apenas esses bits e preserva os demais bits do estado FP do host; `loadFromHost()` traduz o modo de arredondamento do host para o formato guest; `storeFromGuest()` traduz o modo guest para o host.
+- `include/rex/platform/fpscr.h` possui implementação específica ARM64: usa `FPCR` via `mrs/msr`, mapeia o arredondamento e trata FZ/FZ16 como flush mask. A inicialização limpa os bits de habilitação de exceções FP do ARM para mantê-las desabilitadas.
+- O contexto contém somente `uint8_t vscr_sat` comentado como flag de saturação para operações vetoriais; não há uma estrutura completa de VSCR neste cabeçalho.
+- Busca direta nos builders `vector.cpp`, `system.cpp`, `floating_point.cpp` não encontrou leitura/escrita de VSCR nem uso de `vscr_sat`. Os builders examinados usam FPSCR para arredondamento/flush e para `mffs/mtfsf`; isso não demonstra implementação completa de VSCR.
+- Portanto, VSCR permanece uma lacuna a confirmar contra as instruções VMX do jogo. Não adicionar suporte fictício nem ativar `context_backed_registers` com base apenas neste campo parcial.
+
+Nenhum código funcional foi alterado nesta etapa; nenhum APK foi gerado. A branch `save-state-frame-prototype` permanece intocada.
+
+Próxima ação: verificar o restante do contexto PPC (incluindo Save/Restore de estado e hooks), mapear as instruções VMX que leem/escrevem VSCR e, em paralelo, retomar o mecanismo de entrada/dispatch para branches interiores que hoje permanecem não resolvidos.
+
+Local deste registro: `marcuscastrooutlok-web/Project-VeronicaX`, branch `android-arm64`, arquivo `CONTINUATION.md` na raiz.
