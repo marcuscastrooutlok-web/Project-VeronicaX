@@ -3007,3 +3007,20 @@ SDK: `marcuscastrooutlok-web/rexglue-sdk`, branch `test/ppc-interior-branch-targ
 Nenhum código foi alterado e nenhum teste/CI foi executado nesta etapa de inspeção. Nenhum APK foi gerado. Próximo passo de implementação: adicionar representação explícita de entradas alternativas derivadas de destinos que correspondam a início de bloco validado, gerar um corpo de entrada que execute a partir desse bloco com contexto compartilhado e acrescentar o registro address→PPCFunc ao template; então converter os dois testes atuais de unresolved para testes de comportamento gerado e adicionar o caso `bl`.
 
 Local: `marcuscastrooutlok-web/Project-VeronicaX`, branch `android-arm64`, arquivo `CONTINUATION.md`.
+
+
+### Auditoria do corpo C++ e limites da entrada alternativa — 2026-12-11
+
+SDK consultado: `marcuscastrooutlok-web/rexglue-sdk`, branch `test/ppc-interior-branch-targets`, HEAD confirmado `75ddfa3d6a1704cb1a3b698525e84db193c4d1c2`.
+
+- Reaberto `include/rex/codegen/function_node.h` e o corpo de `FunctionNode::emitCpp()` em `src/codegen/function_graph.cpp`. A emissão atual cria uma única função `DEFINE_REX_FUNC` por FunctionNode e percorre sequencialmente todos os blocos pertencentes ao nó. Os labels são recolhidos a partir das instruções, tabelas de salto e hooks, mas o corpo emitido continua limitado aos blocos do próprio nó.
+- O gerador mantém variáveis locais de compilação em `RecompilerLocalVariables`; a emissão inclui locais para CTR, XER, reservation, CR e registradores escalares/vetoriais conforme a política de localização. Logo, não basta criar uma segunda função com o mesmo corpo e mudar o primeiro endereço: é necessário garantir que o estado arquitetural usado após a entrada alternativa esteja em `PPCContext`, e verificar separadamente temporários/estado auxiliar do gerador.
+- `PPCContext` inclui GPR, LR, CTR, XER, reservation, CR, FPSCR, flag `vscr_sat`, FPR e VMX. O cabeçalho confirma os campos disponíveis; isso não prova, por si só, que todos os builders leem/escrevem todos esses campos quando a geração está em modo context-backed.
+- A ABI `PPCFunc(PPCContext&, uint8_t*)` e o registro exato por endereço via `SetFunction` estão confirmados. O dispatcher não oferece um mecanismo de continuação de bloco: a entrada alternativa terá de ser um corpo C++ gerado real. Também é necessário definir como a transferência de `b` evita retornar à origem; uma chamada C++ comum seguida de retorno não preserva a semântica de branch.
+- A revisão dos templates confirmou que `register_cpp.inja` e `init_cpp.inja` só recebem a lista atual de funções. O writer precisa estender o modelo de dados/declarações/arquivos de código para registrar entradas alternativas; alterar apenas o template não cria os corpos.
+
+**Decisão desta etapa:** não fazer uma alteração parcial que apenas classifique o destino interior como função ou registre um ponteiro inexistente. Ainda faltam o contrato de transferência sem retorno para `b`, a estratégia para emitir blocos alcançáveis a partir do destino, a preservação de estado auxiliar e os testes de equivalência para `b`, `bc` e `bl`. O fixture `InteriorBranchFixture` existente permanece a base correta para esses testes.
+
+Nenhum código de produção/teste foi alterado no SDK; nenhum CI, build Android ou APK foi executado. `context_backed_registers` continua desativado globalmente. A branch de Save Game/cheats não foi tocada.
+
+Local deste registro: `marcuscastrooutlok-web/Project-VeronicaX`, branch `android-arm64`, arquivo `CONTINUATION.md`.
