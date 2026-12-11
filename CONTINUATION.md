@@ -2871,3 +2871,13 @@ SDK inspecionado: `marcuscastrooutlok-web/rexglue-sdk`, branch `test/ppc-interio
 Nenhuma alteração funcional foi feita no SDK ou no projeto nesta auditoria. Nenhum APK foi gerado. A branch `save-state-frame-prototype` permanece intocada.
 
 Local deste registro: `marcuscastrooutlok-web/Project-VeronicaX`, branch `android-arm64`, arquivo `CONTINUATION.md` na raiz.
+
+
+### Complemento da auditoria — ordem Merge e registradores FP/VMX (2026-12-11)
+
+- Arquivo `src/codegen/phase_merge.cpp`: `mergeAndSeal()` primeiro executa o loop de resolução de saltos pendentes; em seguida chama `graph.markFuncletRegisterSharing()`; só depois chama `graph.sealAllReady()`. Portanto, a marcação ocorre depois da fase de descoberta/resolução e antes da selagem dos nós prontos. É anterior à emissão do código, que ocorre no estágio posterior. Isso confirma a posição temporal pretendida para que `BuilderContext::localizeNonVolatiles()` veja `sharesRegisters()` ao gerar funclets.
+- `src/codegen/builders/context.cpp`: `emit_set_flush_mode()` emite chamadas para `ctx.fpscr.enableFlushMode*()` / `disableFlushMode*()`; as instruções escalares FP chamam a variante FPU e operações VMX chamam a variante VMX.
+- `src/codegen/builders/system.cpp`: `mffs` lê via `ctx.fpscr.loadFromHost()`; `mtfsf` escreve/mescla via `ctx.fpscr.storeFromGuest()`. Os hooks de meio de assembly também expõem `ctx.fpscr` diretamente.
+- A busca nos builders `floating_point.cpp`, `vector.cpp`, `system.cpp` e `control_flow.cpp` não encontrou acesso explícito a VSCR. Portanto, não declarar VSCR coberto: falta localizar a estrutura PPC de contexto e determinar se VSCR é implementado, omitido ou tratado por helpers fora desses builders. Também falta verificar a semântica/implementação interna de FPSCR flush mode, não apenas os pontos de emissão.
+
+Nenhum código funcional alterado; nenhuma compilação APK. Próximo foco: localizar definição/implementação de `PPCFPSCRRegister` e do contexto PPC, procurar VSCR no repositório inteiro e adicionar cobertura/testes quando houver caminho real demonstrado.
