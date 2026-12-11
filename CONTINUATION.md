@@ -2899,3 +2899,22 @@ Nenhum código funcional foi alterado nesta etapa; nenhum APK foi gerado. A bran
 Próxima ação: verificar o restante do contexto PPC (incluindo Save/Restore de estado e hooks), mapear as instruções VMX que leem/escrevem VSCR e, em paralelo, retomar o mecanismo de entrada/dispatch para branches interiores que hoje permanecem não resolvidos.
 
 Local deste registro: `marcuscastrooutlok-web/Project-VeronicaX`, branch `android-arm64`, arquivo `CONTINUATION.md` na raiz.
+
+
+### Auditoria de resolução de branches interiores — fluxo atual (2026-12-11)
+
+SDK: `marcuscastrooutlok-web/rexglue-sdk`, branch `test/ppc-interior-branch-targets`.
+
+- `FunctionNode::tryResolveAsInternalLabel(target)` só aceita destinos contidos nos blocos já pertencentes à própria função (`containsAddress`) e então cria um label interno.
+- `FunctionGraph::tryResolveFunction()` tenta resolver, nesta ordem: label interno da função atual; entrada exata de outra função; import. Se nenhum caso se aplicar, o salto permanece sem resolução.
+- `FunctionGraph::classifyTarget()` classifica como interno apenas um destino dentro da função chamadora; como função apenas uma entrada exata conhecida; os demais destinos ficam `Unknown`.
+- `build_b()` emite `goto` para labels internos e chamada/retorno para função/import. Para destino desconhecido fora do intervalo da função, tenta emitir chamada via `emit_function_call()`, que gera erro fatal se não houver CallTarget pré-resolvido.
+- `build_bl()` exige destino classificado como função/import ou padrão PIC interno; destino desconhecido emite `REX_FATAL`.
+- Consequência: um branch para endereço interior de outra função (não uma entrada registrada) não é resolvido por um dispatcher/alternate-entry. Também não é seguro simplesmente classificar qualquer endereço próximo como função: o SDK precisa provar fronteira/limite de bloco e preservar o estado PPC/LR/CTR.
+- A árvore atual não contém um teste unitário dedicado de `FunctionGraph::classifyTarget` ou de branch interior; os testes PPC existentes são centrados em instruções e os cenários de branch do branch atual ainda esperam `Unresolved branch`. Não foi feita alteração funcional nesta etapa.
+
+Próxima implementação deve começar por um teste reproduzível de destino interior em função distinta e definir explicitamente o contrato de entrada alternativa (contexto PPC compartilhado, endereço de retorno/LR, dispatch e ownership do bloco). Não alterar heurísticas de endereço nem manifesto Android antes desse contrato.
+
+Nenhum APK gerado. `context_backed_registers` permanece desativado; branch `save-state-frame-prototype` não foi tocada.
+
+Local: `marcuscastrooutlok-web/Project-VeronicaX`, branch `android-arm64`, arquivo `CONTINUATION.md`.
