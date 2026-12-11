@@ -3060,3 +3060,25 @@ Antes de adotar essa hipótese, devem ser inspecionados os builders que emitem d
 **Status:** nenhum código de produção ou teste foi modificado; nenhum CI, build Android ou APK executado. A hipótese foi registrada como proposta de experimento, não como solução concluída. `context_backed_registers` segue desativado globalmente; branch de Save Game/cheats intocada.
 
 Registro: `marcuscastrooutlok-web/Project-VeronicaX`, branch `android-arm64`, `CONTINUATION.md`.
+
+
+### Continuação da auditoria de transferência para entrada interior — 2026-12-11
+
+Arquivos do SDK consultados em `test/ppc-interior-branch-targets`: `src/codegen/builders/builder_context.h`, `src/codegen/function_graph.cpp`, `include/rex/codegen/function_node.h`, `src/codegen/builders/control_flow.cpp`, `src/system/function_dispatcher.cpp` e templates de registro/declaracões.
+
+**Resultado: não aprovar a hipótese simples de duplicar a função e iniciar com `goto loc_X`.**
+
+Razões verificadas:
+1. `FunctionNode::emitCpp()` gera um único corpo por nó, com labels e blocos ordenados por endereço. As declarações dos registradores locais e temporários são montadas a partir de uma análise da função inteira; não existe hoje uma rotina de emissão limitada a um bloco/endereço.
+2. A política `context_backed_registers` pode manter GPR/FPR/VMX/CR/CTR/XER/reservation no `PPCContext`, mas não converte `env`, `temp`, `vTemp`, `ea` em estado persistente. Portanto, não basta ligar essa opção para garantir retomada arbitrária no meio do corpo.
+3. `build_b()` trata chamadas a outra função como chamada C++ seguida de `return`; branches internos usam `goto`. Se cada bloco/entrada alternativa for transformado em função C++ e blocos saltarem uns para os outros por chamadas normais, loops e ciclos entre blocos podem crescer a pilha C++ indefinidamente. O runtime dispatcher também executa a função registrada de forma síncrona; não oferece, no código consultado, uma continuação/tail-dispatch sem crescimento de pilha.
+4. O dispatcher permite registrar ponteiros em endereços exatos e aceita endereço no intervalo do módulo, mas `GetFunction` só resolve correspondência exata. Isso não fornece por si só uma máquina de estados/PC nem corrige a emissão de blocos.
+5. A emissão possui tratamento especial de SEH, hooks, jump tables e padrões de `setjmp/longjmp`; a separação por bloco precisa preservar esses comportamentos. Ainda não foi demonstrado que um `goto` gerado pode atravessar todas as declarações/escopos C++ sem violar regras de inicialização.
+
+**Direção arquitetural recomendada para o próximo protótipo:** um dispatcher explícito de blocos/PC (por exemplo, loop que seleciona o bloco atual e executa uma unidade de bloco, com transferências atualizando o PC em vez de empilhar chamadas C++). Antes de codificar, definir como o estado temporário de instrução e os efeitos de hooks/SEH são tratados nas fronteiras; não assumir que scratch local possa atravessar blocos. A alternativa de função por bloco só é aceitável se a transferência for comprovadamente sem crescimento recursivo de pilha.
+
+**Próxima prova:** ampliar o fixture existente com ciclo de dois blocos/duas entradas e testar execução repetida sem crescimento da pilha, além de provar que o destino interior não executa o prefixo. Compilar o C++ gerado e executar testes de comportamento para `b`, `bc` tomado/não tomado e `bl` com LR/retorno. Manter SEH/`setjmp/longjmp` como casos separados até haver testes específicos.
+
+Nenhum código de produção/teste foi alterado; nenhum CI, build Android ou APK foi executado. `context_backed_registers` segue desativado globalmente; branch de Save Game/cheats permanece intocada.
+
+Registro: `marcuscastrooutlok-web/Project-VeronicaX`, branch `android-arm64`, `CONTINUATION.md`.
