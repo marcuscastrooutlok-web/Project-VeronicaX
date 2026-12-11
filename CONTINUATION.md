@@ -2677,3 +2677,45 @@ Commit avaliado: `33f239d2b0ee14b2cc9f987e9879e55b0b4d2868`.
 Evitar reinstanciar `BuilderContext` no teste. Extrair a decisão de localização para uma função/helper pequeno e testável que receba o tipo de registrador, índice, flags de configuração e `contextBackedRegisters`; fazer os acessores reais usarem esse helper e testar a matriz legado/context-backed sem depender de `ppc_insn`. O teste deve comprovar que context-backed prevalece sobre os flags de localização para registradores arquiteturais, enquanto temporários continuam locais. Manter o modo desabilitado por padrão e não habilitá-lo em SEH/funclets até auditoria específica.
 
 Estado: nenhum APK; nenhuma integração completa de branch interior no dispatcher. A branch `save-state-frame-prototype` permanece intocada.
+
+
+## 2026-12-10 — teste real de emissão GPR context-backed e CI aprovada
+
+SDK: `marcuscastrooutlok-web/rexglue-sdk`, branch `test/ppc-interior-branch-targets`.
+
+### Alteração validada
+
+- Commit `69da7c2dbfcfab72243b27e17cd4b908444be609` (`test(codegen): assert context-backed GPR emission`).
+- O fixture `WriterFixture` passou a aceitar a configuração `contextBackedRegisters` e uma instrução PPC de teste.
+- O teste `Context-backed codegen emits architectural GPR accesses through PPCContext` injeta a instrução `addi r11, r0, 0x1234`, executa `CodegenWriter::write(false)` e inspeciona os arquivos C++ gerados.
+- As asserções confirmam que a saída contém `ctx.r11` e não contém a atribuição local `r11 =`.
+- A configuração do fixture mantém `nonArgumentRegistersAsLocalVariables = true`, tornando o teste capaz de verificar que o modo context-backed prevalece sobre a localização local para esse acesso GPR.
+- O teste não instancia diretamente o tipo incompleto `ppc_insn`; portanto, evita a causa da falha anterior.
+
+### CI confirmada no commit 69da7c2
+
+Consulta aos workflows associados ao commit completo:
+
+- PPC codegen unit tests #56 — run `48637288889`: **success**.
+- Lint & Format Check #66 — run `48637288863`: **success**.
+
+Esses resultados validam a compilação/execução do teste de emissão GPR e a formatação do commit. A cobertura ainda é específica para GPR `r11`; não comprova automaticamente FPR, VMX, CR, CTR, XER, reservation, FPSCR/VSCR, SEH ou funclets.
+
+### Próximos passos obrigatórios
+
+1. Ampliar os testes de saída gerada para FPR, VMX, CR, CTR, XER e reservation, sem instanciar tipos incompletos no harness.
+2. Auditar separadamente FPSCR/VSCR, SEH, funclets, handlers e sincronização/restauração de registradores.
+3. Só depois de cobertura suficiente, avaliar a ativação do modo context-backed nos caminhos de continuação.
+4. Retomar a implementação de entradas alternativas e transferência de execução para branches interiores; a aprovação deste teste não implementa dispatcher nem resolve, por si só, os 11 destinos interiores anteriormente registrados.
+5. Integrar as alterações validadas ao Project-VeronicaX e executar a geração/build Android ARM64.
+6. Não declarar APK funcional até existir artefato verificável e teste real no aparelho.
+
+### Estado e isolamento
+
+- SDK: commit validado `69da7c2dbfcfab72243b27e17cd4b908444be609`, branch `test/ppc-interior-branch-targets`.
+- Project-VeronicaX: esta atualização documental foi registrada na branch `android-arm64`; não implica alteração de código do projeto nesta etapa.
+- Não há APK funcional confirmado.
+- A branch `save-state-frame-prototype` não foi alterada nem acessada nesta etapa.
+- As aprovações #56/#66 não devem ser interpretadas como conclusão do suporte a branches interiores ou da recompilação Android.
+
+Local deste registro: repositório `marcuscastrooutlok-web/Project-VeronicaX`, branch `android-arm64`, arquivo `CONTINUATION.md` na raiz.
