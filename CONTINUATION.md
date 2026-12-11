@@ -2792,3 +2792,16 @@ Foi enviado o commit `652540a9670496d1f8dc344f98cd6a70dab6c140` para alinhar as 
 - A CI precisa ser consultada novamente. Não declarar aprovado até o Lint #72 terminar com sucesso e haver testes PPC executados para o código final.
 
 Local deste registro: `marcuscastrooutlok-web/Project-VeronicaX`, branch `android-arm64`, arquivo `CONTINUATION.md`.
+
+
+### Atualização de CI — correção adicional de formatação
+
+A consulta posterior confirmou:
+
+- PPC codegen unit tests #61 (run `48693024489`): **sucesso**, incluindo compilação e execução dos testes C++.
+- Lint & Format Check #72 (run `48693111113`): **falhou**. O log apontou exclusivamente desalinhamento das continuações nas expressões dos helpers FPR/VMX em `src/codegen/builders/builder_context.h`.
+- Corrigi o recuo dessas linhas e enviei o commit `110328d6668e0bb698c27561946f510d4566d4fe` para `marcuscastrooutlok-web/rexglue-sdk`, branch `test/ppc-interior-branch-targets`.
+
+Na última consulta, ainda não havia execução de workflow associada ao commit `110328d`; portanto, a correção **não está validada**. A próxima ação é consultar o GitHub Actions desse commit, confirmar o Lint e executar/confirmar os testes PPC sobre o mesmo estado final. Não integrar a mudança ao projeto Android nem gerar APK nesta etapa.
+
+Local deste registro: `marcuscastrooutlok-web/Project-VeronicaX`, branch `android-arm64`, arquivo `CONTINUATION.md`.
