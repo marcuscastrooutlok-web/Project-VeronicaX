@@ -2973,3 +2973,22 @@ SDK consultado: `marcuscastrooutlok-web/rexglue-sdk`, branch `test/ppc-interior-
 Próxima etapa segura: inspecionar o template de funções geradas e o caminho de registro das funções no módulo para confirmar assinatura exata de `PPCFunc`, macros de definição e capacidade de registrar múltiplos endereços apontando para entradas geradas. Só então implementar um protótipo mínimo com teste de estado PPC/LR e branch condicional e incondicional.
 
 Local do registro: `marcuscastrooutlok-web/Project-VeronicaX`, branch `android-arm64`, arquivo `CONTINUATION.md`.
+
+
+### Auditoria de ABI gerada e registro de endereços interiores — 2026-12-11
+
+SDK: `marcuscastrooutlok-web/rexglue-sdk`, branch `test/ppc-interior-branch-targets`, HEAD consultado `75ddfa3d6a1704cb1a3b698525e84db193c4d1c2`.
+
+- A assinatura real de função recompilada está em `include/rex/ppc/func.h`: `using PPCFunc = void(PPCContext& ctx, uint8_t* base)`. As macros `REX_FUNC`, `REX_EXTERN` e `DEFINE_REX_FUNC` usam a mesma ABI: referência ao contexto PPC e ponteiro para a base da memória convidada.
+- Correção importante da auditoria anterior: embora `GetFunction(address)` faça lookup exato, o dispatcher permite registrar vários endereços dentro da faixa de código do módulo. `FunctionDispatcher::SetFunction` valida apenas se o endereço está em uma faixa registrada e grava o ponteiro no mapa exato; o teste existente `FunctionDispatcher: UnregisterModule clears pool and slots` já registra um endereço e um thunk separadamente. Assim, a tabela pode apontar endereços alternativos para funções PPC distintas; não é necessário que cada endereço seja uma entrada original de função.
+- O template `resources/templates/codegen/register_cpp.inja` gera chamadas `registrar->SetFunction(endereço, função)` para a lista de funções do módulo. Para entradas interiores, o gerador precisará acrescentar as entradas alternativas à lista/saída de registro; o runtime já possui a interface necessária para aceitar os endereços, desde que estejam dentro da faixa de código do módulo.
+- `FunctionNode::emitCpp()` em `src/codegen/function_graph.cpp` emite uma função C++ por FunctionNode, percorre somente os blocos pertencentes àquele nó e declara variáveis locais C++ para os registradores que foram localizados. Um label adicional não basta para expor o bloco interior como função independente.
+- `EmitContext::contextBackedRegisters` em `include/rex/codegen/function_types.h` e `ShouldLocalizeRegister/ShouldLocalizeGpr/Fpr/Vmx` em `src/codegen/builders/builder_context.h` confirmam que o modo context-backed impede a localização de registradores arquiteturais em variáveis C++ locais. É uma condição necessária para retomar a execução em outro ponto, mas ainda precisa de testes para CR, CTR, XER, reserved, FPSCR e todos os bancos GPR/FPR/VMX usados pelo código.
+- Portanto, a arquitetura candidata fica mais concreta: gerar uma entrada alternativa com assinatura `PPCFunc` para cada destino interior comprovado como início de bloco válido, emitir o código desse bloco com estado PPC context-backed e registrar endereço→função pelo mecanismo de módulo já existente. A transferência originada por `b` deve ser tail transfer/sem retorno; `bl` deve manter o LR calculado e ter semântica de chamada/retorno. Não usar `ExecuteTrap` para esse fluxo.
+- Ainda não há prova de que qualquer endereço interior seja seguro: só destinos alinhados e confirmados como início de bloco/instrução descoberto podem ser elegíveis. Não generalizar para endereços arbitrários dentro do intervalo da função.
+
+Nenhum código de produção ou teste foi alterado no SDK nesta etapa; não foi executado CI nem build Android. Nenhum APK foi gerado. `context_backed_registers` continua desativado globalmente e o trabalho de Save Game/cheats não foi tocado.
+
+Próximo passo: desenhar e testar a emissão de uma entrada alternativa para o fixture já existente em `tests/unit/codegen/codegen_writer_test.cpp`, usando o destino interior `0x82000008). Primeiro cobrir transferência incondicional, branch condicional tomado/não tomado, LR para `bl` e persistência de registradores entre entrada original e alternativa. Só depois integrar o registro no template gerado.
+
+Local deste registro: `marcuscastrooutlok-web/Project-VeronicaX`, branch `android-arm64`, arquivo `CONTINUATION.md` na raiz.
