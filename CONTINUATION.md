@@ -2815,3 +2815,20 @@ Local deste registro: `marcuscastrooutlok-web/Project-VeronicaX`, branch `androi
 - Nenhuma integração Android ou geração de APK ocorreu. A branch `save-state-frame-prototype` continua intocada.
 
 Local: `marcuscastrooutlok-web/Project-VeronicaX`, branch `android-arm64`, `CONTINUATION.md`.
+
+
+## 2026-12-11 — diagnóstico exato e correção de clang-format no SDK
+
+Repositório SDK: `marcuscastrooutlok-web/rexglue-sdk`, branch `test/ppc-interior-branch-targets`.
+
+- O workflow temporário de diagnóstico finalmente executou no commit `49c930e9a4cb4fc61d369ee8ed91bf9fd2f9d0f2` (Temporary Format Diagnostic #1, run `48701490478`).
+- A saída real do `clang-format 20.1.8` mostrou somente três ajustes de quebra/alinhamento nas expressões de `ShouldLocalizeFpr` e `ShouldLocalizeVmx` em `src/codegen/builders/builder_context.h`. O Lint #74 (run `48701490417`) falhou apenas no passo de formatação; os testes PPC #64 (run `48701490301`) passaram.
+- Aplicada a saída exata do formatador no commit `9b6180c9e51e038f33542a755500b3c017c77893`.
+- Removido o workflow temporário `.github/workflows/format-diagnostic.yml` no commit `75ddfa3d6a1704cb1a3b698525e84db193c4d1c2`.
+- CI disparada para o commit da correção: Lint & Format Check #75 (run `48807845307`) e PPC codegen unit tests #65 (run `48807845334`). Na última consulta ambos estavam `in_progress`; portanto, a correção ainda não está validada.
+- O commit de limpeza também disparou Lint & Format Check #76 (run `48807857190`), ainda `in_progress` na última consulta. O workflow temporário foi removido do branch.
+- Nenhuma mudança funcional foi feita nesta etapa; nenhum APK foi gerado. A branch `save-state-frame-prototype` permanece intocada.
+
+Próxima ação: consultar os runs #75/#65 e #76 até conclusão. Se passarem, registrar a CI aprovada; se falharem, corrigir somente o erro efetivamente indicado. Depois retomar a auditoria de registradores/SEH/VSCR e a implementação de branches interiores, sem ativar prematuramente context-backed no manifesto Android.
+
+Local deste registro: `marcuscastrooutlok-web/Project-VeronicaX`, branch `android-arm64`, arquivo `CONTINUATION.md`.
