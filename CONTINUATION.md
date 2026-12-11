@@ -2918,3 +2918,14 @@ Próxima implementação deve começar por um teste reproduzível de destino int
 Nenhum APK gerado. `context_backed_registers` permanece desativado; branch `save-state-frame-prototype` não foi tocada.
 
 Local: `marcuscastrooutlok-web/Project-VeronicaX`, branch `android-arm64`, arquivo `CONTINUATION.md`.
+
+### Preparação do teste de branches interiores — infraestrutura de testes (2026-12-11)
+
+- Foi conferido `tests/unit/CMakeLists.txt` no SDK, branch `test/ppc-interior-branch-targets`: a suíte `unit_tests` inclui testes PPC de imports/stack e testes de codegen de writer/particionamento/stamps, mas não inclui arquivo de teste para `FunctionGraph`.
+- Tentativas de localizar `tests/unit/ppc/CMakeLists.txt`, `tests/unit/ppc/function_graph_test.cpp` e `tests/unit/ppc/function_graph.cpp` retornaram 404; portanto, não existe evidência para assumir essa estrutura de diretórios.
+- O cabeçalho `include/rex/codegen/function_graph.h` expõe `addFunction`, `addBlockToFunction`, `addUnresolvedJumpToFunction` e `tryResolveFunction`, que permitem construir um teste unitário direcionado sem depender do XEX do jogo. Ainda é necessário verificar os construtores/estado de `FunctionNode`, tipos `Block` e as dependências de link antes de escolher o arquivo e escrever o teste.
+- Nenhuma alteração funcional ou de teste foi feita no SDK nesta etapa. Nenhum APK foi gerado. `context_backed_registers` permanece desativado e `save-state-frame-prototype` permanece intocada.
+
+Próximo passo: inspecionar os testes Catch2 existentes e os tipos `Block`/`FunctionNode`; então adicionar um teste que registre duas funções, marque blocos válidos e crie um branch cujo destino esteja dentro do intervalo da segunda função, mas não em sua entrada. O teste deve demonstrar o resultado atual e orientar a definição de alternate entry/dispatcher antes de qualquer mudança de produção.
+
+Local deste registro: `marcuscastrooutlok-web/Project-VeronicaX`, branch `android-arm64`, arquivo `CONTINUATION.md` na raiz.
