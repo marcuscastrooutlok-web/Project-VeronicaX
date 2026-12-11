@@ -3355,3 +3355,39 @@ Arquivos inspecionados nesta etapa:
 **Decisão desta etapa:** a separação em duas tabelas tipadas é necessária, mas o handshake de versão ainda depende da auditoria do loader. O principal bloqueio técnico para callbacks é que `ThreadState` atualmente não tem stack de frames e `context()` aponta para um único contexto fixo. Portanto, não iniciar patch no dispatcher/codegen até definir e testar o ownership do contexto por frame e o comportamento de `ThreadState::context()` durante reentrada.
 
 Nenhum código de produção/teste foi alterado; nenhum teste/CI/build Android/APK foi executado. `context_backed_registers` permanece desativado globalmente. Save Game/cheats permanece intocado.
+
+
+### Auditoria do loader, PPCImageInfo e thunks — 2026-12-11
+
+SDK: `marcuscastrooutlok-web/rexglue-sdk`, branch `test/ppc-interior-branch-targets`, HEAD consultado `75ddfa3d6a1704cb1a3b698525e84db193c4d1c2`.
+
+Arquivos consultados:
+- `include/rex/system/module.h`, `src/system/module.cpp`
+- `include/rex/system/user_module.h`, `src/system/user_module.cpp`
+- `include/rex/system/xmodule.h`, `src/system/xmodule.cpp`
+- `include/rex/system/xex_module.h`
+- `include/rex/system/kernel_module.h`, `src/system/kernel_module.cpp`
+- `src/system/runtime.cpp`, `include/rex/runtime.h`
+- `include/rex/system/xthread.h`
+- `include/rex/ppc/context.h`
+
+**Resultados confirmados:**
+- O carregador de módulos de jogo é `UserModule`: detecta XEX/ELF, instancia `XexModule`/ `ElfModule`, carrega imagem e chama `OnLoad()`. `XModule::OnLoad` apenas registra o módulo no `KernelState`; não carrega uma DLL host nem procura `ReXModule_Register`.
+- O símbolo gerado `ReXModule_Register(IModuleRegistrar*)` é contrato de registro de código gerado em módulo host/DLL, não o mecanismo de importação XEX do jogo. Não se deve presumir que o loader XEX atual descubra esse símbolo.
+- O setup da imagem recompilada ocorre por `Runtime::Setup(const PPCImageInfo&, RuntimeConfig)`: inicializa uma única function table de entrypoint e percorre `image_info.func_mappings`, registrando cada `PPCFunc*` por `SetFunction`. O trecho consultado não contém handshake de versão nem tabela tipada alternativa.
+- `PPCImageInfo` é consumido por esse caminho de inicialização do executável recompilado. A definição exata da estrutura ainda deve ser localizada no header que a declara antes de alterar seu layout/ABI.
+- `KernelModule::GetProcAddressByOrdinal` encontra implementação nativa via `FindPPCFuncByName("__imp__...")`, aloca thunk com `AllocateThunk(PPCFunc*, caller_address)` e guarda cache por módulo chamador/ordinal.
+- `UserModule::GetProcAddressByOrdinal` também pode alocar thunk para função XEX já registrada. Logo, o mecanismo de thunk atual é explicitamente tipado em `PPCFunc*`; blocos PPC não podem entrar nele sem uma camada de adaptação própria.
+- `Module` oferece introspecção de seções/símbolos e verificação de seção executável, mas não contém interface de registro de código host.
+- `XThread` contém estado de thread/fibra Xbox e inclui `ThreadState`; a auditoria estrutural aqui não provou que seja seguro colocar o frame PPC novo diretamente no objeto `XThread`. O ownership deve permanecer em `ThreadState`/executor até revisar ciclo de vida e fibras.
+- O trecho de `PPCContext` mantém o estado arquitetural, mas a revisão anterior confirmou que `ThreadState` possui apenas um `context_storage_` fixo.
+
+**Ajuste importante no desenho:**
+- Não implementar versionamento procurando `ReXModule_Register` no carregador XEX. Esse símbolo pertence ao registro host de módulos gerados; o executável recompilado principal é inicializado via `PPCImageInfo`.
+- A primeira integração deve provavelmente estender o contrato de imagem recompilada (`PPCImageInfo` ou uma estrutura v2 paralela) para fornecer mapa de blocos, mantendo o caminho `func_mappings` legado. Antes disso, localizar todos os produtores/consumidores de `PPCImageInfo`, o header da definição e a inicialização do projeto Android.
+- Para DLLs host geradas, manter o entrypoint legado e planejar um segundo símbolo versionado apenas se/onde houver loader host real que o consuma; não confundir esse fluxo com XEX imports.
+- Thunks de imports permanecem `PPCFunc`; para o primeiro protocolo de blocos, o adaptador deve ser invocado pelo executor de blocos e executar a função host sem alterar o tipo de thunk existente.
+
+**Próxima etapa objetiva:** localizar a definição e todos os usos de `PPCImageInfo`, `PPCFuncMappings`, `REX_LOOKUP_FUNC`, `AllocateThunk` e `ThreadState::context()`; então fechar a proposta v2 da imagem recompilada e a semântica de cópia/reconciliação de contexto em chamada host. Nenhuma alteração de código ainda.
+
+Nenhum código de produção/teste foi alterado; nenhum teste/CI/build Android/APK foi executado. `context_backed_registers` permanece desativado globalmente. Save Game/cheats permanece intocado.
