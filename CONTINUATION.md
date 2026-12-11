@@ -2832,3 +2832,18 @@ Repositório SDK: `marcuscastrooutlok-web/rexglue-sdk`, branch `test/ppc-interio
 Próxima ação: consultar os runs #75/#65 e #76 até conclusão. Se passarem, registrar a CI aprovada; se falharem, corrigir somente o erro efetivamente indicado. Depois retomar a auditoria de registradores/SEH/VSCR e a implementação de branches interiores, sem ativar prematuramente context-backed no manifesto Android.
 
 Local deste registro: `marcuscastrooutlok-web/Project-VeronicaX`, branch `android-arm64`, arquivo `CONTINUATION.md`.
+
+
+### Resultado final da CI — 2026-12-11
+
+SDK: `marcuscastrooutlok-web/rexglue-sdk`, branch `test/ppc-interior-branch-targets`.
+
+- Lint & Format Check #75, run `48807845307`, commit `9b6180c9e51e038f33542a755500b3c017c77893`: **success**. Todos os passos passaram, incluindo clang-format 20.1.8, pins Vulkan e testes de scripts.
+- PPC codegen unit tests #65, run `48807845334`, mesmo commit: **success**. Configuração, build de `unit_tests`/`ppc_tests` e execução dos testes passaram.
+- Lint & Format Check #76, run `48807857190`, commit de remoção do workflow temporário `75ddfa3d6a1704cb1a3b698525e84db193c4d1c2`: **success**. Confirma que o branch sem o workflow temporário também passa no lint.
+
+A correção de formatação está validada; não houve mudança funcional nos helpers nesta etapa. Os resultados não comprovam suporte completo a branches interiores nem integração Android/APK.
+
+Próximo trabalho: retomar a auditoria de registradores auxiliares (VSCR/FPSCR), SEH/funclets e a implementação de entrada/dispatch para branches interiores. Manter `context_backed_registers` desativado no manifesto Android até concluir essas verificações. A branch `save-state-frame-prototype` permanece intocada.
+
+Local deste registro: `marcuscastrooutlok-web/Project-VeronicaX`, branch `android-arm64`, arquivo `CONTINUATION.md`.
