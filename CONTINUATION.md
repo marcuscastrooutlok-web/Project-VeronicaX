@@ -3275,3 +3275,83 @@ Arquivos consultados:
 **Decisão:** a proposta de interface por blocos permanece viável apenas como protocolo paralelo e incremental. A compatibilidade da ABI exige registro e despacho tipados separados, além de um adaptador explícito para imports/callbacks. Não é seguro começar alterando `PPCFunc` ou reutilizando `SetFunction` com casts.
 
 Nenhum arquivo do SDK foi alterado e nenhum teste/CI/build Android/APK foi executado. Nenhuma mudança na branch de Save Game/cheats.
+
+
+### Registro tipado e adaptador de imports/callbacks — 2026-12-11
+
+SDK revalidado em `marcuscastrooutlok-web/rexglue-sdk`, branch `test/ppc-interior-branch-targets`, HEAD `75ddfa3d6a1704cb1a3b698525e84db193c4d1c2`.
+
+Arquivos inspecionados nesta etapa:
+- `include/rex/system/thread_state.h`
+- `src/system/thread_state.cpp`
+- `include/rex/system/function_dispatcher.h`
+- `src/system/function_dispatcher.cpp`
+- `include/rex/ppc/func.h`
+- `include/rex/system/export_resolver.h`
+- `src/system/export_resolver.cpp`
+- `resources/templates/codegen/register_cpp.inja`
+- `src/codegen/codegen_writer.cpp`
+- `src/codegen/builders/control_flow.cpp`
+
+**Novas confirmações do código:**
+- `ThreadState` possui um único `PPCContext context_storage_`; `context()` retorna sempre esse contexto.
+- `ThreadState::Bind` apenas define o ponteiro `thread_local ThreadState*`. Não existe pilha de frames, contexto ativo por frame ou mecanismo de continuação.
+- `FunctionDispatcher::Execute` troca o binding para a thread recebida, altera temporariamente stack/LR e chama um `PPCFunc`. Não cria nem salva automaticamente um frame PPC completo.
+- `ExecuteTrap` é um caminho específico que copia/restaura o `PPCContext` inteiro; não é um mecanismo geral de chamada aninhada.
+- `RegisterModule` grava os endereços recebidos via `IModuleRegistrar::SetFunction` em uma única lista de endereços legados. `UnregisterModule` remove essas entradas e limpa a tabela de memória.
+- O template `register_cpp.inja` registra todas as entradas com `SetFunction(address, PPCFunc)`; `PPCImageInfo` é exposto pelo módulo DLL, mas a compatibilidade do loader para uma segunda entrada de registro ainda precisa ser auditada.
+- `ExportResolver` armazena metadados de exports e variáveis; não resolve ponteiros de bloco nem implementa chamadas/retornos PPC.
+
+**Desenho recomendado — protocolo paralelo v1 (ainda não implementado):**
+
+1. **Tipos sem mistura de ABI**
+   - Manter `PPCFunc` e `IModuleRegistrar::SetFunction` exatamente como estão para módulos atuais, imports, thunks e callbacks legados.
+   - Introduzir um tipo próprio, por exemplo `PPCBlockFunc`, com assinatura que receba um frame/estado de execução e devolva um resultado tipado.
+   - Não converter ponteiros de função entre `PPCFunc*` e `PPCBlockFunc*`, nem armazenar ambos no mesmo mapa tipado.
+
+2. **Registro separado e limpeza simétrica**
+   - Adicionar uma interface distinta, conceitualmente `IBlockModuleRegistrar::SetBlockFunction(guest_pc, PPCBlockFunc*)`, e um mapa `guest_pc -> PPCBlockFunc*` independente.
+   - Manter registros de endereços de blocos separados dos endereços legados dentro do controle de ciclo de vida do módulo; `UnregisterModule` deve remover ambos, mas sem apagar entradas do outro namespace por colisão de endereço.
+   - Validar PC contra a faixa executável do módulo e rejeitar duplicatas/conflitos explicitamente.
+   - O codegen deve gerar uma lista de blocos com endereço inicial exato e um registro tipado separado. Nunca registrar um endereço interior sem corpo de bloco gerado para aquele PC.
+
+3. **Identificação/versionamento de módulo**
+   - Preservar o símbolo/entrypoint atual `ReXModule_Register(IModuleRegistrar*)` para módulos legados.
+   - A migração deve usar um contrato novo e explícito, por exemplo um entrypoint versionado de registro de blocos, acompanhado de versão de ABI e metadados de imagem.
+   - O loader deve detectar o contrato novo e só então invocar o registro de blocos; ausência do símbolo/versão significa módulo legado.
+   - Não presumir que o loader já suporta descoberta de símbolo opcional: localizar e auditar o carregador de DLL/módulos e a estrutura `PPCImageInfo` antes de implementar esse handshake.
+
+4. **Frames por thread e reentrada**
+   - Introduzir um frame de execução explícito, contendo pelo menos PC guest, contexto arquitetural PPC, estado de retorno/continuação e identidade do módulo/unidade.
+   - A pilha de frames deve pertencer ao `ThreadState` (ou a um objeto de execução inequivocamente associado a ele), e não a uma variável TLS global independente. TLS continua identificando a thread ativa.
+   - O executor deve empilhar um frame ao iniciar uma chamada guest e restaurar o frame anterior no retorno. Uma chamada host/import suspende o frame chamador, executa a ABI legada através de um adaptador e retoma a continuação.
+   - Para preservar a ABI existente, o adaptador deve apresentar ao `PPCFunc` o `PPCContext&` esperado, copiar/materializar o estado do frame no contexto de chamada e reconciliar os registradores modificados ao retornar. A forma exata de fazer isso precisa respeitar o uso de `ThreadState::context()` por exports/callbacks; não se deve assumir que uma cópia isolada já basta.
+   - Se o host reentrar no dispatcher, a nova execução deve empilhar outro frame/contexto, e o retorno deve restaurar o frame PPC suspenso. Testar chamadas aninhadas e callbacks entre módulos antes de habilitar o caminho novo.
+   - Preservar binding anterior de `ThreadState` em todos os caminhos de saída, inclusive falha/trap; usar guarda RAII para evitar TLS preso em thread errada.
+
+5. **Semântica do adaptador**
+   - `CallHost` deve identificar se o destino é uma função legada registrada ou import e invocá-lo pela ABI `PPCFunc`; após retorno, o executor retoma em `return_pc`.
+   - `CallGuest` cria frame guest; `ReturnGuest` consome frame e restaura o PC de continuação.
+   - `TailTransfer` altera PC no frame atual sem empilhar novo frame.
+   - `Trap` deve registrar PC e motivo; endereço ausente nunca deve ser reinterpretado como função legada por cast ou lookup aproximado.
+   - Chamadas indiretas existentes permanecem no caminho legado até que haja uma decisão explícita para despacho tipado por endereço.
+
+**Ordem segura de implementação após esta revisão:**
+1. Auditar loader de módulos/DLL, `PPCImageInfo`, `REX_CALL_INDIRECT_FUNC`, thunks e todos os usos de `ThreadState::context()` em exports/callbacks.
+2. Especificar a estrutura de frame e o adaptador host em teste isolado, incluindo reentrada aninhada e restauração de contexto/TLS.
+3. Adicionar interfaces e mapas tipados separados, com registro/desregistro simétricos; manter módulos antigos inalterados.
+4. Fazer codegen gerar e registrar blocos somente após a interface do runtime estar testada.
+5. Migrar inicialmente `b`, `bc`, `bl` e `blr`; só depois tratar jump tables, SEH e `setjmp/longjmp`.
+
+**Critérios novos de aceitação:**
+- Um módulo legado continua registrando e executando exatamente pelo caminho `PPCFunc`.
+- Um módulo v1 registra blocos sem casts e o desregistro remove todas as entradas dos dois registros.
+- Uma chamada de bloco para import legado altera registradores conforme a ABI e retoma no PC correto.
+- Callback host reentra em bloco guest, termina e restaura o frame/contexto suspenso.
+- Duas reentradas aninhadas não sobrescrevem PC, LR, stack, contexto ou binding TLS do chamador.
+- Falha/trap durante a chamada restaura o binding e não deixa frame órfão.
+- Ciclos de blocos continuam sem recursão C++.
+
+**Decisão desta etapa:** a separação em duas tabelas tipadas é necessária, mas o handshake de versão ainda depende da auditoria do loader. O principal bloqueio técnico para callbacks é que `ThreadState` atualmente não tem stack de frames e `context()` aponta para um único contexto fixo. Portanto, não iniciar patch no dispatcher/codegen até definir e testar o ownership do contexto por frame e o comportamento de `ThreadState::context()` durante reentrada.
+
+Nenhum código de produção/teste foi alterado; nenhum teste/CI/build Android/APK foi executado. `context_backed_registers` permanece desativado globalmente. Save Game/cheats permanece intocado.
