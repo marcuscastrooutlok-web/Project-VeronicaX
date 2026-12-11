@@ -3237,3 +3237,41 @@ Arquivos revistos nesta etapa:
 Nenhum código de produção/teste foi alterado; nenhum teste/CI/build Android/APK foi executado. `context_backed_registers` continua desativado globalmente. Save Game/cheats permanece intocado.
 
 Registro: `marcuscastrooutlok-web/Project-VeronicaX`, branch `android-arm64`, arquivo `CONTINUATION.md`.
+
+
+### Revisão de compatibilidade: imports, callbacks e ABI legada — 2026-12-11
+
+SDK: `marcuscastrooutlok-web/rexglue-sdk`, branch `test/ppc-interior-branch-targets`.
+
+Arquivos consultados:
+- `include/rex/system/function_dispatcher.h`
+- `src/system/function_dispatcher.cpp`
+- `include/rex/ppc/func.h`
+- `include/rex/system/export_resolver.h`
+- `src/system/export_resolver.cpp`
+- `src/codegen/builders/context.cpp`
+- `src/codegen/builders/control_flow.cpp`
+- `resources/templates/codegen/register_cpp.inja`
+- `resources/templates/codegen/funcs_h.inja`
+
+**Compatibilidade confirmada:**
+- `IModuleRegistrar::SetFunction`, `FunctionDispatcher::SetFunction/GetFunction`, a tabela por módulo e os thunks usam exclusivamente `PPCFunc*`.
+- O registro gerado inclui entradas de funções e imports; o template chama `registrar->SetFunction(address, function)`. A ABI não é apenas um detalhe interno do codegen.
+- Chamadas diretas geradas a funções/imports usam a assinatura comum `name(ctx, base)`.
+- O caminho de chamada indireta resolve um `PPCFunc*` por endereço guest e o invoca. Portanto, alterar globalmente `PPCFunc` quebraria também chamadas indiretas, thunks e módulos DLL.
+- `ExportResolver` resolve metadados de exports por nome/ordinal; não fornece por si só uma interface de continuação PPC. Imports continuam sendo funções host com ABI legada.
+- `ExecuteTrap` salva/restaura o `PPCContext` completo em torno da chamada. `ExecuteInterrupt` altera temporariamente TLS e usa o mesmo caminho de execução. Qualquer novo loop/frame precisa preservar esses contratos e a semântica de callback/reentrada.
+- O dispatcher usa `ThreadState::Bind` para callbacks entre módulos; o estado ativo da thread e a restauração do binding precisam ser mantidos quando o novo executor chamar código host ou reentrar no runtime.
+
+**Consequência para a migração:**
+- Não substituir nem redefinir `PPCFunc` nesta fase.
+- Introduzir uma segunda família de símbolos/tipos para blocos PPC e manter `PPCFunc` como fronteira de compatibilidade.
+- O novo executor deve ser capaz de chamar uma função legada/import como operação host/guest externa e retomar o PC/continuação do bloco chamador, sem exigir que imports sejam convertidos em blocos.
+- A tabela de registro deve distinguir explicitamente função legada e bloco novo, ou manter tabelas separadas; não armazenar ponteiros de tipos diferentes no mapa `PPCFunc*` nem fazer cast de função.
+- A transição de um módulo para o novo formato precisa ser versionada/identificada para que o runtime saiba se a entrada registrada é uma função legada ou um bloco executável.
+- Callbacks/reentrada são um requisito de aceitação: uma chamada host que reentre em função recompilada deve criar/retomar o estado de execução correto, sem perder o frame guest suspenso.
+- `setjmp/longjmp`, SEH, traps e interrupções permanecem fora da primeira migração, mas a interface nova não pode invalidar seus caminhos legados.
+
+**Decisão:** a proposta de interface por blocos permanece viável apenas como protocolo paralelo e incremental. A compatibilidade da ABI exige registro e despacho tipados separados, além de um adaptador explícito para imports/callbacks. Não é seguro começar alterando `PPCFunc` ou reutilizando `SetFunction` com casts.
+
+Nenhum arquivo do SDK foi alterado e nenhum teste/CI/build Android/APK foi executado. Nenhuma mudança na branch de Save Game/cheats.
