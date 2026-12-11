@@ -3041,3 +3041,22 @@ SDK: `marcuscastrooutlok-web/rexglue-sdk`, branch `test/ppc-interior-branch-targ
 Nenhum código de produção ou teste foi alterado; nenhum CI, build Android ou APK foi executado. `context_backed_registers` permanece desativado globalmente. O trabalho de Save Game/cheats permanece intocado.
 
 Local: `marcuscastrooutlok-web/Project-VeronicaX`, branch `android-arm64`, arquivo `CONTINUATION.md`.
+
+
+### Avaliação do primeiro protótipo de entrada interior — 2026-12-11
+
+SDK examinado: `marcuscastrooutlok-web/rexglue-sdk`, branch `test/ppc-interior-branch-targets`.
+
+O código de `FunctionNode::emitCpp()` confirma que:
+- A primeira passagem recolhe labels de branches, switch tables, hooks e jump tables.
+- A segunda passagem emite todos os blocos em ordem de endereço, colocando labels antes das instruções-alvo reconhecidas.
+- As declarações de registradores localizados e scratch (`env`, `temp`, `vTemp`, `ea`) são emitidas antes do corpo de instruções.
+- `FunctionNode` ainda não tem API para emitir uma segunda função a partir de um endereço/bloco específico.
+
+**Hipótese de protótipo a validar, ainda não implementada:** emitir uma segunda função com o mesmo conjunto de blocos, forçando um label no endereço interior e começando com um salto C++ para esse label; o branch `b` chamaria essa entrada alternativa e retornaria da função de origem quando o bloco-alvo executasse seu retorno PPC. Isso pode preservar a semântica de tail transfer se o retorno do bloco-alvo encerrar a cadeia corretamente, mas há um risco de C++: saltar para um label pode atravessar inicializações automáticas emitidas dentro do corpo. Também é necessário garantir que a entrada alternativa não dependa de valores mantidos em variáveis locais da entrada original; por isso o protótipo deve forçar contexto PPC para os registradores arquiteturais.
+
+Antes de adotar essa hipótese, devem ser inspecionados os builders que emitem declarações/escopos e os padrões de SEH, hooks, jump tables e `setjmp/longjmp`. O teste deve compilar o C++ gerado, não apenas procurar strings, e provar que o prefixo anterior ao destino não é executado. Se houver salto sobre inicialização C++ ou dependência de scratch/SEH, abandonar a abordagem de `goto` inicial e implementar uma estrutura de blocos/dispatcher explícita.
+
+**Status:** nenhum código de produção ou teste foi modificado; nenhum CI, build Android ou APK executado. A hipótese foi registrada como proposta de experimento, não como solução concluída. `context_backed_registers` segue desativado globalmente; branch de Save Game/cheats intocada.
+
+Registro: `marcuscastrooutlok-web/Project-VeronicaX`, branch `android-arm64`, `CONTINUATION.md`.
