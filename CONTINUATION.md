@@ -2719,3 +2719,35 @@ Esses resultados validam a compilação/execução do teste de emissão GPR e a 
 - As aprovações #56/#66 não devem ser interpretadas como conclusão do suporte a branches interiores ou da recompilação Android.
 
 Local deste registro: repositório `marcuscastrooutlok-web/Project-VeronicaX`, branch `android-arm64`, arquivo `CONTINUATION.md` na raiz.
+
+
+## 2026-12-10 — isolamento e testes da política context-backed por classe de registrador
+
+SDK: `marcuscastrooutlok-web/rexglue-sdk`, branch `test/ppc-interior-branch-targets`.
+
+### Alterações enviadas
+
+- `583ce91b7fb2042d2c3395cf6233da3b51e82b96`: adiciona helpers constexpr puros para as regras de localização de GPR, FPR e VMX. A lógica de classe foi isolada para permitir teste sem instanciar `ppc_insn`, que permanece incompleto no alvo de testes.
+- `07a5a10b48ce5ad09231e5112f3d507f5f39a6c2`: faz os acessores reais `r()`, `f()` e `v()` usarem os helpers testáveis. As regras de registradores não voláteis continuam respeitando `sharesRegisters()`.
+- `098b2b0b3fb7b2bd5ddc9ac99159a5a24934b8e5`: acrescenta testes de limites e precedência para GPR, FPR e VMX128, incluindo faixas estendidas e o override context-backed. Também mantém a verificação comum usada por CR, CTR, XER e reservation.
+- O teste de saída gerada do commit anterior `69da7c2` continua verificando um caso GPR real (`addi r11` produz `ctx.r11`).
+
+### CI do novo commit
+
+Commit avaliado: `098b2b0b3fb7b2bd5ddc9ac99159a5a24934b8e5`.
+
+- PPC codegen unit tests #59 — run `48687045563`: **in_progress** na última consulta.
+- Lint & Format Check #69 — run `48687045965`: **in_progress** na última consulta.
+- Não considerar a alteração validada até os dois workflows terminarem com sucesso. Se houver falha, obter o log, corrigir apenas o erro demonstrado e repetir a CI.
+
+### Auditoria de SEH/FPSCR e limites
+
+- `src/codegen/function_graph.cpp` implementa o wrapper SEH e restauração do frame por meio de `ctx.r12`/ `ctx.r31`; `FunctionGraph::markFuncletRegisterSharing()` identifica funclets a partir das tabelas de escopo.
+- `src/codegen/builders/context.cpp` faz os acessores de GPR/FPR/VMX e CR/CTR/XER/reservation passarem por `ShouldLocalizeRegister` ou pelos novos helpers. Os temporários `temp`, `vTemp`, `env` e `ea` continuam locais.
+- FPSCR é acessado diretamente por `ctx.fpscr` nos caminhos de flush mode e nos hooks; não foi encontrado um accessor local equivalente no trecho auditado. VSCR ainda requer busca/auditoria específica antes de declarar cobertura.
+- Esta etapa ainda não testa a saída C++ gerada para FPR, VMX, CR, CTR, XER e reservation individualmente. Os novos testes verificam as políticas puras que os acessores usam; somente GPR possui teste de emissão de código gerado neste momento.
+- Não ativar `context_backed_registers` no manifesto Android ainda. A auditoria de SEH/funclets, FPSCR/VSCR e compilação real do código gerado continua pendente.
+- Os testes de branches interiores `b` e `bc` ainda esperam `Unresolved branch`; dispatcher e entradas alternativas continuam sem implementação funcional completa.
+- Nenhuma alteração foi feita no repositório Project-VeronicaX nesta etapa além deste registro documental. Nenhum APK foi gerado. A branch `save-state-frame-prototype` permanece intocada.
+
+Local deste registro: repositório `marcuscastrooutlok-web/Project-VeronicaX`, branch `android-arm64`, arquivo `CONTINUATION.md` na raiz.
