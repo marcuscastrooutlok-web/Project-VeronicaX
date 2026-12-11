@@ -3182,3 +3182,58 @@ Arquivos lidos diretamente:
 **Próxima etapa correta:** desenhar a interface mínima entre código gerado e runtime (tipo de bloco executável, resultado de transição e proprietário do frame), usando a fixture `InteriorBranchFixture` como teste de aceitação. O primeiro teste deve executar código gerado de verdade, demonstrar um ciclo de dois blocos sem recursão C++, uma transferência para endereço interior sem executar o prefixo, e chamada/retorno PPC. Somente depois implementar a interface e converter os testes unresolved existentes. Manter SEH e `setjmp/longjmp` explicitamente fora do primeiro escopo, sem quebrar seus caminhos atuais.
 
 Nenhum código do SDK, teste ou workflow foi alterado; nenhum teste/CI/build Android/APK foi executado. `context_backed_registers` permanece desativado globalmente. A branch de Save Game/cheats não foi tocada.
+
+
+### Desenho da interface mínima entre codegen e runtime — 2026-12-11
+
+SDK consultado: `marcuscastrooutlok-web/rexglue-sdk`, branch `test/ppc-interior-branch-targets`, HEAD confirmado `75ddfa3d6a1704cb1a3b698525e84db193c4d1c2`.
+
+Arquivos revistos nesta etapa:
+- `include/rex/codegen/function_types.h`
+- `include/rex/codegen/function_node.h`
+- `src/codegen/codegen_writer.cpp`
+- `include/rex/ppc/func.h`
+- `include/rex/ppc/context.h`
+- `include/rex/system/function_dispatcher.h`
+- `src/system/function_dispatcher.cpp`
+- `src/codegen/builders/control_flow.cpp`
+- `tests/unit/system/function_dispatcher_test.cpp`
+
+**Fatos confirmados no código:**
+- `PPCFunc` é `void(PPCContext&, uint8_t*)`; não retorna resultado de fluxo.
+- `EmitContext` já possui `contextBackedRegisters`, descrito como necessário quando execução gerada pode retomar em outro PC, mas isso cobre somente registradores arquiteturais.
+- `Block` atualmente contém apenas `base` e `size`; não armazena terminador/arestas/continuação.
+- `FunctionNode::emitCpp()` gera uma função C++ monolítica por nó.
+- `CodegenWriter` registra uma entrada de função por nó e emite declarações, mapeamentos e arquivos por essa lista.
+- `FunctionDispatcher::Execute` faz lookup exato e chama diretamente um `PPCFunc`; não mantém PC guest nem pilha de frames PPC.
+- Builders de controle emitem `goto`, `return` e chamadas C++ diretas. `b` para outra função chama e retorna; `bl` chama normalmente após atualizar LR; `blr` retorna do C++ atual.
+
+**Interface mínima proposta para avaliação (não implementada):**
+
+1. Manter a ABI legada `PPCFunc` para imports, funções ainda não migradas e compatibilidade incremental.
+2. Introduzir um tipo distinto de unidade gerada, conceitualmente `PPCBlockFunc`, que recebe um estado de execução/frame e retorna um resultado tipado. Não reutilizar `PPCFunc` com casts ou convenções implícitas.
+3. O resultado de bloco deve distinguir, no mínimo:
+   - `Continue(target_pc)`: próxima unidade no mesmo frame guest;
+   - `CallGuest(target_pc, return_pc)`: chamada guest com retorno registrado;
+   - `ReturnGuest`: consumir o retorno guest do frame;
+   - `TailTransfer(target_pc)`: trocar PC sem criar novo frame;
+   - `CallHost/import`: executar o caminho de import/host e retomar na continuação;
+   - `Trap(reason, pc)`: destino ausente ou estado inválido.
+4. O runtime deve possuir o loop de execução e a pilha de frames guest. `TailTransfer` atualiza o PC do frame atual; `CallGuest` cria um frame guest; retorno restaura a continuação. O ciclo entre blocos não pode usar chamadas C++ recursivas.
+5. O estado arquitetural PPC deve estar materializado em `PPCContext` nas fronteiras de bloco. Scratch do gerador (`temp`, `vTemp`, `ea`) deve ser local ao bloco ou explicitamente spillado; nunca presumido persistente.
+6. O codegen deve produzir mapa exato `guest_pc -> PPCBlockFunc` e metadados de bloco/terminador. Registrar um endereço interior só será permitido quando houver unidade gerada que comece exatamente nesse endereço.
+7. Primeiro escopo de migração: blocos simples e branches diretos `b`, `bc`, chamadas `bl` e retorno `blr`. `bctr`/jump tables, imports complexos, hooks, SEH e `setjmp/longjmp` precisam de etapas e testes próprios; os caminhos legados devem continuar funcionando até cada caso ser migrado.
+
+**Critérios de aceitação antes de qualquer implementação ampla:**
+- Um ciclo real entre dois blocos executados muitas vezes sem crescimento da pilha C++.
+- Uma transferência para endereço interior que inicia exatamente no bloco-alvo, sem executar o prefixo da função original.
+- `bc` tomado e não tomado com destino/continuação corretos.
+- `bl` atualiza LR e retorna à instrução seguinte; `blr` consome o retorno guest.
+- PC não registrado gera trap determinístico, sem chamada inválida ou retorno silencioso.
+- C++ gerado deve ser compilado e executado no teste; asserções sobre texto gerado isoladamente não bastam.
+
+**Decisão desta etapa:** não alterar ainda `PPCFunc`, `PPCContext`, dispatcher, builders ou writer. A proposta define uma fronteira incremental e evita quebrar todas as funções geradas de uma vez, mas ainda requer revisão detalhada da ABI de imports/callbacks, do frame PPC e da compatibilidade de módulos antes do primeiro patch. Não adicionar uma tabela simulada de callbacks ao dispatcher.
+
+Nenhum código de produção/teste foi alterado; nenhum teste/CI/build Android/APK foi executado. `context_backed_registers` continua desativado globalmente. Save Game/cheats permanece intocado.
+
+Registro: `marcuscastrooutlok-web/Project-VeronicaX`, branch `android-arm64`, arquivo `CONTINUATION.md`.
