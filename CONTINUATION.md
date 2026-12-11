@@ -3082,3 +3082,23 @@ Razões verificadas:
 Nenhum código de produção/teste foi alterado; nenhum CI, build Android ou APK foi executado. `context_backed_registers` segue desativado globalmente; branch de Save Game/cheats permanece intocada.
 
 Registro: `marcuscastrooutlok-web/Project-VeronicaX`, branch `android-arm64`, `CONTINUATION.md`.
+
+
+### Auditoria da estrutura de blocos e viabilidade do dispatcher — 2026-12-11
+
+Nova inspeção da branch SDK `marcuscastrooutlok-web/rexglue-sdk:test/ppc-interior-branch-targets` confirmou:
+
+- `Block` em `include/rex/codegen/function_types.h` contém somente `base` e `size`; não armazena predecessores, sucessores, terminador ou lista de instruções.
+- `FunctionNode` mantém blocos, instruções decodificadas, labels, chamadas/tail calls e jump tables, mas não possui CFG explícito de arestas por bloco.
+- `FunctionNode::emitCpp()` percorre os intervalos de bloco em ordem, decodifica cada instrução novamente e emite um único corpo C++ com labels. A análise de variáveis locais é acumulada durante a emissão das instruções e as declarações são colocadas antes do corpo.
+- Os builders atuais expressam fluxo por construções C++ (goto, return, chamadas diretas/indiretas e switch). Em control_flow.cpp: b para função emite chamada e return; branches internos emitem goto; bl emite chamada normal; bctr com jump table emite switch com goto/chamada/return.
+- Portanto, um dispatcher por blocos não pode ser adicionado apenas ao FunctionGraph: exige uma representação de terminadores/transições ou uma camada de emissão que converta sistematicamente todos os builders de controle em atualizações de PC/estado. O tipo Block atual não fornece essas arestas.
+- EmitContext já possui contextBackedRegisters, mas essa política cobre registradores arquiteturais; temporários env, temp, vTemp e ea continuam sendo variáveis locais. A emissão também envolve hooks e, opcionalmente, SEH_TRY/handlers, que não podem ser removidos ou cruzados sem plano próprio.
+
+**Conclusão de arquitetura:** o dispatcher necessário para branches a endereços interiores provavelmente precisa ser uma camada de execução por PC que abranja os blocos conectados e permita transferências entre funções sem retorno C++ intermediário. Uma implementação apenas local a cada função ainda não resolve b para interior de outra função mantendo o frame e LR. O design deve separar: (a) transição local de bloco dentro do mesmo frame PPC; (b) tail transfer para bloco pertencente a outro nó mantendo o frame e LR; (c) bl que cria retorno PPC normal; (d) retorno blr; (e) bctr/jump tables; (f) exceções e hooks.
+
+**Próximo experimento seguro:** antes de editar builders, desenhar uma especificação pequena do protocolo de execução (estado de PC, resultado de bloco: Continue/Call/Return/TailTransfer/Trap, e quem mantém o frame PPC), então adaptar somente o fixture InteriorBranchFixture para validar o protocolo conceitual e a pilha. A fixture deve cobrir ciclo local, branch para interior de outro nó, bc tomado/não tomado e bl com LR. Não iniciar uma refatoração ampla sem esses testes e sem decidir o tratamento de SEH/temporários.
+
+Nenhum código de produção ou teste foi alterado; nenhum CI, build Android ou APK foi executado. Configuração global context_backed_registers permanece desativada. Branch de Save Game/cheats permanece intocada.
+
+Registro: `marcuscastrooutlok-web/Project-VeronicaX`, branch `android-arm64`, `CONTINUATION.md`.
