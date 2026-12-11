@@ -2958,3 +2958,18 @@ SDK: `marcuscastrooutlok-web/rexglue-sdk`, branch `test/ppc-interior-branch-targ
 Próxima decisão técnica: avaliar se a entrada alternativa pode ser emitida como função/dispatcher dedicado que recebe o mesmo `PPCContext`, ou se o gerador precisa consolidar os blocos em uma unidade de fluxo compartilhada. Antes de implementar, verificar macros de chamada/definição de função e a convenção de `ctx` no runtime; não resolver com chamada comum sem confirmar a semântica de retorno.
 
 Local: `marcuscastrooutlok-web/Project-VeronicaX`, branch `android-arm64`, arquivo `CONTINUATION.md`.
+
+### Auditoria do despacho PPC e contexto — entradas alternativas (2026-12-11)
+
+SDK consultado: `marcuscastrooutlok-web/rexglue-sdk`, branch `test/ppc-interior-branch-targets`.
+
+- O runtime contém `rex::runtime::FunctionDispatcher` em `include/rex/system/function_dispatcher.h` e `src/system/function_dispatcher.cpp`. A tabela registra ponteiros `PPCFunc*` por endereço de convidado; `GetFunction(guest_address)` faz lookup exato. Logo, o dispatcher atual não resolve automaticamente endereços interiores.
+- `PPCContext` é o estado arquitetural compartilhado; `FunctionDispatcher::Execute` obtém o contexto da thread e chama a função PPC registrada. `ExecuteTrap` salva/restaura o contexto completo, portanto não serve como substituto para uma transferência de fluxo normal.
+- `include/rex/codegen/function_types.h` documenta `EmitContext::contextBackedRegisters`: mantém registradores PPC arquiteturais em `PPCContext` em vez de variáveis C++ locais, necessário quando execução pode retomar em outro PC. O padrão é false para preservar a geração existente.
+- `PPCContext` contém registradores arquiteturais e `last_indirect_target`; o dispatcher usa este último para reportar endereço inválido. O cabeçalho `include/rex/ppc/function.h` fornece wrappers de tradução de chamadas host/PPC, mas não define por si só um protocolo de entrada alternativa de bloco.
+- Consequência: o mecanismo mais promissor é registrar uma entrada gerada por bloco/endereço que receba o mesmo `PPCContext` e base de memória, e garantir que a função de origem emita transferência para essa entrada sem retorno para `b`. Para `bl`, preservar o LR atualizado e retornar ao chamador. Porém, isto depende de ativar/garantir armazenamento em contexto para todos os registradores vivos entre os blocos, além de definir o contrato de ABI do novo trampoline.
+- Não há alteração de código nesta etapa. Não foi executado CI, nem compilação Android/APK. `contextBackedRegisters` permanece desativado globalmente; branch de Save Game permanece intocada.
+
+Próxima etapa segura: inspecionar o template de funções geradas e o caminho de registro das funções no módulo para confirmar assinatura exata de `PPCFunc`, macros de definição e capacidade de registrar múltiplos endereços apontando para entradas geradas. Só então implementar um protótipo mínimo com teste de estado PPC/LR e branch condicional e incondicional.
+
+Local do registro: `marcuscastrooutlok-web/Project-VeronicaX`, branch `android-arm64`, arquivo `CONTINUATION.md`.
