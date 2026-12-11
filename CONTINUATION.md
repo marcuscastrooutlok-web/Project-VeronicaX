@@ -2751,3 +2751,31 @@ Commit avaliado: `098b2b0b3fb7b2bd5ddc9ac99159a5a24934b8e5`.
 - Nenhuma alteração foi feita no repositório Project-VeronicaX nesta etapa além deste registro documental. Nenhum APK foi gerado. A branch `save-state-frame-prototype` permanece intocada.
 
 Local deste registro: repositório `marcuscastrooutlok-web/Project-VeronicaX`, branch `android-arm64`, arquivo `CONTINUATION.md` na raiz.
+
+
+## 2026-12-11 — correção de formatação após CI do SDK
+
+Repositório de trabalho: `marcuscastrooutlok-web/rexglue-sdk`, branch `test/ppc-interior-branch-targets`.
+
+### Resultado da CI do commit `098b2b0b3fb7b2bd5ddc9ac99159a5a24934b8e5`
+
+- PPC codegen unit tests #59 (run `48687045563`): **success**.
+- Lint & Format Check #69 (run `48687045965`): **failure**, exclusivamente no passo `Check C/C++ formatting`.
+- O log apontou desalinhamentos de formatação em `src/codegen/builders/builder_context.h` (helpers FPR/VMX) e `src/codegen/builders/context.cpp` (chamada `ShouldLocalizeVmx`). Os testes PPC não falharam.
+
+### Correções enviadas
+
+- `2327ed05121c5e521e8945186094c7697d683899`: ajuste clang-format dos helpers de registradores em `builder_context.h`.
+- `5bb5b1e83be0227baab05c286ff0c864bdd6619d`: ajuste de alinhamento da chamada VMX em `context.cpp`.
+
+### CI após correção
+
+Para o commit `2327ed05121c5e521e8945186094c7697d683899), foram iniciados:
+- PPC codegen unit tests #60 — run `48693018214`.
+- Lint & Format Check #70 — run `48693018278`.
+
+Ambos estavam `in_progress` na última consulta. Atenção: os workflows foram associados ao commit do primeiro ajuste; a alteração subsequente `5bb5b1e` também precisa ser incluída na validação final. Não declarar Lint aprovado até confirmar que o commit atual da branch passou pelo format check.
+
+Nenhuma mudança foi feita na branch `save-state-frame-prototype`. Nenhum APK foi gerado. A implementação Android ainda não foi iniciada; esta etapa continua restrita à validação do SDK e das regras de registradores PPC.
+
+Local deste registro: `marcuscastrooutlok-web/Project-VeronicaX`, branch `android-arm64`, arquivo `CONTINUATION.md`.
