@@ -3024,3 +3024,20 @@ SDK consultado: `marcuscastrooutlok-web/rexglue-sdk`, branch `test/ppc-interior-
 Nenhum código de produção/teste foi alterado no SDK; nenhum CI, build Android ou APK foi executado. `context_backed_registers` continua desativado globalmente. A branch de Save Game/cheats não foi tocada.
 
 Local deste registro: `marcuscastrooutlok-web/Project-VeronicaX`, branch `android-arm64`, arquivo `CONTINUATION.md`.
+
+
+### Auditoria de temporários locais e início real da entrada alternativa — 2026-12-11
+
+SDK: `marcuscastrooutlok-web/rexglue-sdk`, branch `test/ppc-interior-branch-targets`, HEAD consultado `75ddfa3d6a1704cb1a3b698525e84db193c4d1c2`.
+
+- A emissão final de `FunctionNode::emitCpp()` declara, conforme o uso detectado pelos builders, locais arquiteturais (`ctr`, `xer`, `reserved`, `crN`, `rN`, `fN`, `vN`) e temporários (`env` do tipo `PPCContext`, `temp`, `vTemp`, `ea`). O modo context-backed desativa a localização de GPR/FPR/VMX/CR/CTR/XER/reservation por meio da política de builders, mas não transforma os temporários em estado persistente.
+- Os temporários `temp`, `vTemp` e `ea` são scratch de emissão; não se deve presumir que possam atravessar uma transferência entre funções. A variável `env` representa um contexto de salvamento e precisa de tratamento separado nos padrões de `setjmp/longjmp`; não pode ser descartada ou recriada indiscriminadamente quando a entrada alternativa atravessa esse fluxo.
+- A tabela do dispatcher armazena `PPCFunc*` em lookup exato. `SetFunction` valida o endereço contra os intervalos registrados do módulo e grava o ponteiro na tabela da memória; isso confirma que o runtime comporta um mapeamento alternativo, mas não define como o código gerado inicia no bloco interior.
+- O writer atualmente gera um corpo por FunctionNode e depois particiona esses corpos em arquivos. Os templates de declaração/registro são alimentados pelo conjunto de funções original. Uma entrada alternativa exigirá mudanças coordenadas no modelo de saída, declarações, emissão de corpo e registro, não apenas no classificador de branches.
+- A emissão atual percorre blocos em ordem e gera labels para destinos reconhecidos. Para iniciar um corpo alternativo no endereço interior, não basta reutilizar o corpo integral com uma chamada comum: isso começaria na entrada original; também não basta reordenar blocos sem preservar fallthrough, branches, jump tables, hooks e SEH.
+
+**Resultado:** ainda não há um protótipo seguro de entrada alternativa. A implementação precisa separar o corpo compartilhado de bloco da função-raiz, ou introduzir um mecanismo explícito de entrada/PC no código gerado. A primeira prova deve ser o fixture existente em `tests/unit/codegen/codegen_writer_test.cpp`, incluindo as instruções após o endereço interior, e precisa demonstrar que a entrada alternativa não executa o prefixo da função-alvo. O caminho de `setjmp/longjmp` deve permanecer inalterado até haver teste específico.
+
+Nenhum código de produção ou teste foi alterado; nenhum CI, build Android ou APK foi executado. `context_backed_registers` permanece desativado globalmente. O trabalho de Save Game/cheats permanece intocado.
+
+Local: `marcuscastrooutlok-web/Project-VeronicaX`, branch `android-arm64`, arquivo `CONTINUATION.md`.
