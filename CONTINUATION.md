@@ -3452,3 +3452,32 @@ SDK: `marcuscastrooutlok-web/rexglue-sdk`, branch `test/ppc-interior-branch-targ
 **Próximo passo:** definir um contrato de contexto ativo que preserve os consumidores legados (incluindo callbacks APC/DPC e wrappers host), escrever testes isolados para chamada bloco→import→callback→bloco e somente então iniciar a implementação do executor. Não alterar `PPCFunc`, `REX_LOOKUP_FUNC` legado nem thunks nesta fase.
 
 Nenhum código de produção/teste foi alterado; nenhum teste/CI/build Android/APK foi executado. `context_backed_registers` permanece desativado globalmente. Save Game/cheats permanece intocado.
+
+## Auditoria do contexto PPC ativo e TLS — 2026-12-12
+
+SDK auditada: `marcuscastrooutlok-web/rexglue-sdk`, branch `test/ppc-interior-branch-targets`, HEAD confirmado `75ddfa3d6a1704cb1a3b698525e84db193c4d1c2`.
+
+Arquivos consultados:
+- `include/rex/system/thread_state.h`
+- `src/system/thread_state.cpp`
+- `src/system/xthread.cpp`
+- `include/rex/ppc/function.h`
+
+Constatações verificadas:
+- `ThreadState::context()` retorna `context_`, cujo valor inicial aponta para `context_storage_`; existe um único `PPCContext` persistente por `ThreadState`.
+- `ThreadState::Bind` apenas altera o ponteiro `thread_local ThreadState* thread_state_`. Não há override de contexto, pilha TLS de contextos nem RAII para contextos PPC.
+- `current_ppc_context()` é inline e retorna exatamente `ThreadState::Get()->context()`; não é um mecanismo independente de contexto ativo.
+- `XThread::EnqueueApc` usa intencionalmente o contexto do chamador quando há ThreadState vinculada, inclusive ao enfileirar APC para outra thread. Essa semântica precisa ser preservada.
+- O contexto persistente também é usado para inicialização/estado de thread, ponteiro `pcr->host_stash`, spinlocks/APC, passagem de argumentos em `XThread::Execute`, entrega/rundown de APCs e Save/Restore de thread.
+- `GuestToHostFunction` lê `ts->context()`, cria `PPCContext newCtx{}` e copia apenas `r1`, `r13` e `fpscr` antes de traduzir argumentos e chamar a função. Não é uma ponte genérica capaz de preservar/reconciliar o estado arquitetural completo.
+- O worker de XThread faz `ThreadState::Bind` ao iniciar; não foi encontrado mecanismo de restauração RAII do binding nesta auditoria.
+
+Decisão técnica:
+- Não mudar agora o significado de `ThreadState::context()` nem de `current_ppc_context()`: os usos de kernel/estado persistente dependem do contexto estável.
+- A proposta de executor deve manter contexto-base explícito e frames PPC separados, com acesso explícito ao frame guest ativo apenas nos caminhos de execução que realmente precisam dele.
+- Callbacks/reentrada precisam empilhar e restaurar frames por RAII sem sobrescrever o contexto-base; chamadas host/import devem receber um contexto ABI definido e reconciliar estado de forma explícita.
+- Antes de implementar, especificar como APC/DPC, exports/wrappers host e `GuestToHostFunction` selecionam contexto-base versus frame ativo. Testar bloco→import→callback→bloco, restauração de frame/TLS após retorno e trap, e preservação do contexto-base.
+- A busca global da API de code search não retornou resultados utilizáveis; portanto, o inventário acima é baseado nos pontos de uso efetivamente inspecionados, não uma prova de exaustividade.
+
+Nenhum código de produção ou teste foi alterado. Nenhum CI/build Android/APK foi executado. `context_backed_registers` permanece desativado. Save Game/cheats permanece intocado.
+
