@@ -3522,3 +3522,26 @@ Riscos ainda abertos:
 
 Nenhum código de produção/teste foi alterado nesta etapa. Nenhum CI/build Android/APK foi executado. `context_backed_registers` permanece desativado. Save Game/cheats permanece intocado.
 
+## Primeira infraestrutura de frames PPC — 2026-12-12
+
+SDK: `marcuscastrooutlok-web/rexglue-sdk`, branch `test/ppc-interior-branch-targets`, base auditada `75ddfa3d6a1704cb1a3b698525e84db193c4d1c2`.
+
+Alterações realizadas:
+- `include/rex/system/thread_state.h`: adicionados `PPCExecutionFrame` (contexto PPC próprio + `guest_pc`), pilha de frames por `ThreadState`, acesso `active_frame()`/`active_context()`, escopo RAII `PPCExecutionFrameScope` e helper TLS `active_ppc_context()`.
+- `src/system/thread_state.cpp`: push/pop LIFO, construção/destruição do escopo RAII e assert de que não se destrói ThreadState com frames ativos.
+- `tests/unit/system/function_dispatcher_test.cpp`: teste de escopos aninhados que verifica frame callback ativo, restauração do frame pai, retorno a ausência de frame e preservação do contexto-base legado.
+
+Commits na branch SDK:
+- Header: `698fbec01c4a2a6dc06a0698d2759d112d377c23`
+- Implementação: `14f7131addef30b33ece4952ea345081f49da86f`
+- Teste: `94a4f77921ce6b1fcefbd8173d09b5e711049604`
+
+Limites desta etapa:
+- A pilha é infraestrutura isolada; ainda não está conectada ao codegen, ao dispatcher de blocos, a imports ou a callbacks guest.
+- `ThreadState::context()` e `current_ppc_context()` permanecem inalterados.
+- O teste foi adicionado, mas não executado; não há confirmação de compilação/CI.
+- Nenhum APK foi gerado.
+- Não houve alteração em `PPCFunc`, `REX_LOOKUP_FUNC`, thunks, `context_backed_registers), nem no trabalho separado de Save Game/cheats.
+
+Próximo passo: executar CI/testes da SDK para validar a infraestrutura e corrigir qualquer falha antes de conectá-la ao executor de blocos. Em seguida, implementar adaptador tipado de chamada host/import que recebe explicitamente o contexto do frame, com teste de retorno à continuação; não redirecionar o dispatcher legado ao frame ativo sem contrato específico.
+
