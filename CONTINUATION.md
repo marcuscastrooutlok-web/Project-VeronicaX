@@ -3391,3 +3391,36 @@ Arquivos consultados:
 **Próxima etapa objetiva:** localizar a definição e todos os usos de `PPCImageInfo`, `PPCFuncMappings`, `REX_LOOKUP_FUNC`, `AllocateThunk` e `ThreadState::context()`; então fechar a proposta v2 da imagem recompilada e a semântica de cópia/reconciliação de contexto em chamada host. Nenhuma alteração de código ainda.
 
 Nenhum código de produção/teste foi alterado; nenhum teste/CI/build Android/APK foi executado. `context_backed_registers` permanece desativado globalmente. Save Game/cheats permanece intocado.
+
+
+### Definição e produtores de PPCImageInfo — 2026-12-12
+
+SDK consultada: `marcuscastrooutlok-web/rexglue-sdk`, branch `test/ppc-interior-branch-targets`, HEAD reconfirmado `75ddfa3d6a1704cb1a3b698525e84db193c4d1c2`.
+
+**Correção da anotação anterior:** a definição de `PPCImageInfo` foi localizada em `include/rex/image_info.h`; portanto, não está pendente localizar o header. A estrutura atual contém `code_base`, `code_size`, `image_base`, `image_size`, ponteiro `func_mappings`, flags `rexcrt_heap`, `register_modules` e `codegen_flags`. Não possui versão/size de ABI nem mapa de blocos.
+
+Arquivos e responsabilidades confirmados:
+- `include/rex/image_info.h`: definição da estrutura `PPCImageInfo`.
+- `include/rex/ppc/func.h`: `PPCFuncMapping { size_t guest; PPCFunc* host; }`; `PPCFunc` permanece `void(PPCContext&, uint8_t*)`.
+- `resources/templates/codegen/init_cpp.inja`: produtor gerado de `PPCImageConfig` e `PPCFuncMappings[]`, terminada por `{0, nullptr}`; a lista inclui funções elegíveis e imports.
+- `resources/templates/codegen/register_cpp.inja`: produtor do registro host `ReXModule_Register(IModuleRegistrar*)` para DLLs e `ReXModule_GetImageInfo()` que retorna `PPCImageConfig`. O template explicita que layout da imagem deve corresponder às constantes usadas pelo macro `REX_LOOKUP_FUNC`.
+- `src/codegen/codegen_writer.cpp`: coordena geração do arquivo `*_init.cpp` que contém configuração da imagem e tabela de funções.
+- `src/system/runtime.cpp`: consumidor de `PPCImageInfo`; inicializa a tabela de funções e percorre `func_mappings`, registrando entradas por `SetFunction`. Rejeições de endereço provocam falha no setup.
+- `include/rex/runtime.h`: expõe `Runtime::Setup(const PPCImageInfo&, RuntimeConfig)`.
+
+**Estado de contexto confirmado diretamente:**
+- `include/rex/system/thread_state.h`: `ThreadState::context()` retorna um único ponteiro `context_`, apontado para `context_storage_` alinhado a 64 bytes.
+- `src/system/thread_state.cpp`: `Bind` apenas troca o ponteiro TLS `thread_state_`; não empilha contextos.
+- `src/system/function_dispatcher.cpp`: execução legada obtém `thread_state->context()`, vincula a thread, ajusta temporariamente stack/LR, chama `PPCFunc` e restaura o binding após a chamada normal. `ExecuteTrap` copia/restaura o contexto completo especificamente para traps; isso não constitui uma pilha geral de frames.
+- `include/rex/system/function_dispatcher.h`: registrar, procurar e alocar thunk são APIs tipadas em `PPCFunc*`; `AllocateThunk(PPCFunc*, caller_address)` não pode receber ponteiro de bloco por cast.
+
+**Consequência para a proposta v2:**
+1. Manter `PPCImageInfo` e `func_mappings` compatíveis com o consumidor atual; avaliar uma estrutura paralela `PPCImageInfoV2` ou extensão explicitamente versionada, sem alterar silenciosamente o layout usado por binários já gerados.
+2. O contrato novo deve fornecer mapa de blocos tipado independente de `PPCFuncMapping`; não reutilizar `func_mappings`, `SetFunction` ou thunks legados para ponteiros de bloco.
+3. O codegen gera `PPCImageConfig` e `PPCFuncMappings`; o caminho de blocos ainda não existe. A integração precisa atualizar produtor e consumidor em conjunto.
+4. Antes de implementar, especificar como o frame PPC será materializado no `PPCContext` legado durante import/host call, como os registradores modificados serão reconciliados e como chamadas host que reentram no guest preservam/restauram contexto e TLS.
+5. A auditoria global de todos os usos de `REX_LOOKUP_FUNC`, `AllocateThunk` e `ThreadState::context()` ainda não está concluída; a busca de código do GitHub não retornou resultados utilizáveis. Não declarar esses inventários completos.
+
+**Próximo passo:** rastrear o macro `REX_LOOKUP_FUNC` e seus consumidores no runtime/Android, além de chamadas a `ThreadState::context()` em exports, imports, áudio, gráficos e callbacks; então desenhar e testar isoladamente o adaptador host/reentrada antes de qualquer alteração de ABI.
+
+Nenhum código de produção/teste foi alterado; nenhum teste/CI/build Android/APK foi executado. `context_backed_registers` permanece desativado globalmente. Save Game/cheats permanece intocado.
