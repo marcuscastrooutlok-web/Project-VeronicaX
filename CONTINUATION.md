@@ -3481,3 +3481,44 @@ Decisão técnica:
 
 Nenhum código de produção ou teste foi alterado. Nenhum CI/build Android/APK foi executado. `context_backed_registers` permanece desativado. Save Game/cheats permanece intocado.
 
+## Contrato proposto para contexto ativo, imports e callbacks — 2026-12-12
+
+Auditoria adicional da SDK `marcuscastrooutlok-web/rexglue-sdk`, branch `test/ppc-interior-branch-targets`, HEAD `75ddfa3d6a1704cb1a3b698525e84db193c4d1c2`.
+
+Arquivos/pontos verificados:
+- `src/system/function_dispatcher.cpp`: `Execute(ThreadState*, address)` obtém `thread_state->context()`, vincula TLS, ajusta stack/LR e chama `PPCFunc`; restaura stack/LR/TLS no caminho normal, mas a restauração não está protegida por RAII contra exceção.
+- `ExecuteTrap` copia o contexto-base inteiro, executa, restaura a cópia e restaura bits guest do FPSCR.
+- `ExecuteInterrupt` altera TLS do PCR antes da execução e restaura depois; a restauração também não está em escopo RAII no caminho de falha/saída antecipada.
+- `KernelState::BeginDPCImpersonation/EndDPCImpersonation` consultam explicitamente `thread_state()->context()`.
+- `XThread::DeliverAPCs` usa o contexto da thread para locks e chama rotinas por `ExecuteTrap`.
+- `XThread::EnqueueApc` seleciona `current_ppc_context()` se há ThreadState vinculada, documentando que deve usar o contexto do chamador ao enfileirar APC para outra thread.
+- `GuestToHostFunction` cria contexto temporário, copia apenas r1/r13/FPSCR e copia FPSCR de volta; não transfere estado PPC completo.
+- `PPCContext` contém estado arquitetural (GPR, FPR, VMX, CR, CTR, XER, LR, FPSCR, VSCR SAT, MSR e alvo indireto), mas não contém PC guest ou estado de continuação.
+
+Contrato mínimo recomendado (proposta, ainda não implementada):
+1. Preservar sem alteração semântica `ThreadState::context()` e `current_ppc_context()` como acesso ao contexto-base legado até migração explícita e testada dos consumidores.
+2. Adicionar uma API distinta para contexto de execução ativo, por exemplo `active_ppc_context()`, que retorne o contexto do frame guest no topo da pilha de execução da thread; fora de execução PPC retorna null ou sinaliza ausência de frame.
+3. Armazenar a pilha de frames no estado de execução associado à thread, com escopo RAII. Não reutilizar `ThreadState::Bind` como pilha de frames: ele seleciona a thread TLS, não o contexto PPC.
+4. Cada frame mantém seu próprio `PPCContext`, PC guest, estado de retorno e relação com o frame chamador. Chamadas guest criam/ativam frame filho; retorno restaura o frame pai; tail transfer altera PC no mesmo frame.
+5. Uma chamada de bloco para import/host deve suspender logicamente o frame corrente, invocar a função host com a referência explícita ao `PPCContext` daquele frame e retomar o PC de continuação. Não chamar `FunctionDispatcher::Execute(ThreadState*, ...)` para isso se esse método sempre redirecionar ao contexto-base.
+6. Manter imports/thunks `PPCFunc*` compatíveis: criar um adaptador explícito que invoque `PPCFunc(frame.context, base)` sob o binding de ThreadState correto, sem cast entre ponteiros de função. Callbacks guest reentrantes criam frame novo e ao retornar restauram o frame suspenso.
+7. Acessos de kernel que representam estado da thread (PCR stash, Save/Restore, bookkeeping de thread, locks/APC/DPC que intencionalmente usam contexto-base) continuam usando API base explícita. A semântica de `EnqueueApc` deve ser preservada: APC para outra thread usa o frame do chamador quando chamado durante execução guest; fora dela usa contexto-base do alvo.
+8. Auditar e migrar `GuestToHostFunction` separadamente: wrapper deve receber/selecionar explicitamente o contexto fonte, e sua cópia parcial não pode ser tratada como preservação completa de estado. Definir quais registradores/retornos são ABI-live antes de copiar de volta.
+
+Sequência de testes obrigatória antes de integrar:
+- Frame A → import legado PPCFunc → retorno ao PC de continuação de A com registradores preservados conforme ABI.
+- Frame A → import → callback guest/frame B → retorno ao import → retorno a A, provando que A continua ativo e não há crescimento recursivo não limitado em tail transfers.
+- `active_ppc_context()` aponta para o frame do topo e volta ao pai após retorno; `ThreadState::context()` permanece no contexto-base.
+- `EnqueueApc` durante frame ativo usa o contexto do chamador; fora do frame ativo mantém fallback documentado.
+- Trap/exceção durante import/callback restaura frame ativo e binding TLS.
+- `ExecuteTrap`, `ExecuteInterrupt`, APC/DPC, Save/Restore e `GuestToHostFunction` mantêm comportamento legado nos testes existentes.
+
+Riscos ainda abertos:
+- Definir regra de propriedade/vida útil da pilha de frames e sincronização com reentrada na mesma thread.
+- Definir estado arquitetural caller-saved/callee-saved para imports e callbacks; não copiar contexto inteiro sem contrato ABI.
+- Corrigir restauração por RAII em dispatchers legados é uma alteração separada e deve ter testes de exceção/trap.
+- `GuestToHostFunction` pode precisar de overload/contexto explícito; não alterar automaticamente todos os callers.
+- `ExecuteInterrupt` e DPC/APC não devem ser redirecionados ao frame ativo sem decisão de semântica específica.
+
+Nenhum código de produção/teste foi alterado nesta etapa. Nenhum CI/build Android/APK foi executado. `context_backed_registers` permanece desativado. Save Game/cheats permanece intocado.
+
