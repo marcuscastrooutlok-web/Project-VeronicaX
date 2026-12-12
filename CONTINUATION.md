@@ -3424,3 +3424,31 @@ Arquivos e responsabilidades confirmados:
 **Próximo passo:** rastrear o macro `REX_LOOKUP_FUNC` e seus consumidores no runtime/Android, além de chamadas a `ThreadState::context()` em exports, imports, áudio, gráficos e callbacks; então desenhar e testar isoladamente o adaptador host/reentrada antes de qualquer alteração de ABI.
 
 Nenhum código de produção/teste foi alterado; nenhum teste/CI/build Android/APK foi executado. `context_backed_registers` permanece desativado globalmente. Save Game/cheats permanece intocado.
+
+
+### Auditoria de REX_LOOKUP_FUNC, chamadas indiretas e contextos de thread — 2026-12-12
+
+SDK: `marcuscastrooutlok-web/rexglue-sdk`, branch `test/ppc-interior-branch-targets`, HEAD `75ddfa3d6a1704cb1a3b698525e84db193c4d1c2`.
+
+**Resultados confirmados por inspeção dos arquivos:**
+
+- `resources/templates/codegen/_indirect_call.inja` define `REX_LOOKUP_FUNC` como leitura direta de um slot tipado `PPCFunc**` na tabela por módulo, calculado a partir de `REX_IMAGE_BASE + REX_IMAGE_SIZE` e do deslocamento do endereço guest.
+- `REX_CALL_INDIRECT_FUNC` valida o intervalo do módulo, tenta a tabela local e, se o slot não estiver registrado, chama `rex::runtime::ResolveIndirectFunction(target)`. O resultado continua sendo `PPCFunc*` e é invocado diretamente como `func(ctx, base)`. Portanto, a dispatch indireta atual não reconhece unidades PPCBlock nem pode ser reutilizada por cast.
+- `src/system/kernel_module.cpp` e `src/system/user_module.cpp` usam `AllocateThunk(PPCFunc*, caller_address)`; thunks de imports/exports permanecem na ABI legada.
+- `src/kernel/xboxkrnl/xboxkrnl_modules.cpp` obtém `caller_address` de `XThread::thread_state()->context()->lr` ao resolver `XexGetProcedureAddress`.
+- `include/rex/ppc/function.h`, wrapper `GuestToHostFunction`, pega `ThreadState::Get()->context()`, cria um `PPCContext newCtx{}`, copia explicitamente apenas `r1`, `r13` e `fpscr`, traduz argumentos e executa a função PPC no contexto temporário. Isso é uma ponte host→guest específica, não uma cópia completa nem um adaptador geral de retorno/reentrada.
+- `src/system/xthread.cpp` usa o contexto fixo em inicialização de thread, stash do PCR, spinlocks, entrega de APCs e serialização/restauração. Em `EnqueueApc`, há escolha explícita do contexto do chamador via `current_ppc_context()` quando existe thread TLS vinculada; não se deve trocar indiscriminadamente `context()` por contexto de frame.
+- `src/system/kernel_state.cpp` usa o contexto da thread atual em `BeginDPCImpersonation` e `EndDPCImpersonation` para obter PCR/IRQL.
+- A busca encontrou usos adicionais no runtime e subsistemas, mas não prova um inventário exaustivo de todo o repositório; `REX_LOOKUP_FUNC` é também expandido em código gerado e seu comportamento precisa ser preservado no modo legado.
+
+**Implicações para o protocolo de blocos:**
+1. Manter o caminho de indireção legado `PPCFunc*` e a tabela rápida de slots sem alterações para binários atuais.
+2. Criar mapa/tabela de blocos separado, com tipo próprio e lookup exato por PC guest. O caminho de bloco não pode usar `REX_LOOKUP_FUNC` atual nem `ResolveIndirectFunction` sem uma nova API tipada.
+3. Um frame PPC novo precisa coexistir com o `PPCContext` estável que o kernel, PCR, APC/DPC, exports e wrappers host consultam. Definir uma política explícita: contexto ativo do frame durante execução guest, exposição/restauração correta durante callback e contexto persistente da thread fora de execução.
+4. `GuestToHostFunction` não é modelo suficiente para adaptação host→bloco: copia apenas parte do contexto e não reconcilia de forma geral os registradores alterados.
+5. Thunks continuam sendo `PPCFunc*`; uma chamada de bloco para import deve suspender o frame, invocar o thunk legado com contexto ABI compatível e retomar no PC de continuação.
+6. Reentrada via exports/callbacks precisa ser testada com `ThreadState::context()`, `current_ppc_context()`, LR, stack e binding TLS; a auditoria identificou consumidores reais que tornam perigosa uma troca simples de ponteiro.
+
+**Próximo passo:** definir um contrato de contexto ativo que preserve os consumidores legados (incluindo callbacks APC/DPC e wrappers host), escrever testes isolados para chamada bloco→import→callback→bloco e somente então iniciar a implementação do executor. Não alterar `PPCFunc`, `REX_LOOKUP_FUNC` legado nem thunks nesta fase.
+
+Nenhum código de produção/teste foi alterado; nenhum teste/CI/build Android/APK foi executado. `context_backed_registers` permanece desativado globalmente. Save Game/cheats permanece intocado.
