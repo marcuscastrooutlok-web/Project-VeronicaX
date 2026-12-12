@@ -3545,3 +3545,5 @@ Limites desta etapa:
 
 Próximo passo: executar CI/testes da SDK para validar a infraestrutura e corrigir qualquer falha antes de conectá-la ao executor de blocos. Em seguida, implementar adaptador tipado de chamada host/import que recebe explicitamente o contexto do frame, com teste de retorno à continuação; não redirecionar o dispatcher legado ao frame ativo sem contrato específico.
 
+Ajuste de teste após revisão: o teste de `active_ppc_context()` agora vincula explicitamente o `ThreadState` ao TLS durante a verificação e desfaz o binding ao final. Commit adicional na SDK: `85228c2476d8a8da917e3a8bb7185e54a9961244`. A alteração corrige a precondição do helper; os testes ainda não foram executados.
+
