@@ -3547,3 +3547,13 @@ Próximo passo: executar CI/testes da SDK para validar a infraestrutura e corrig
 
 Ajuste de teste após revisão: o teste de `active_ppc_context()` agora vincula explicitamente o `ThreadState` ao TLS durante a verificação e desfaz o binding ao final. Commit adicional na SDK: `85228c2476d8a8da917e3a8bb7185e54a9961244`. A alteração corrige a precondição do helper; os testes ainda não foram executados.
 
+## Validação inicial da infraestrutura de frames — 2026-12-14
+
+CI da SDK `marcuscastrooutlok-web/rexglue-sdk`, branch `test/ppc-interior-branch-targets`:
+- Commit `85228c2476d8a8da917e3a8bb7185e54a9961244`: workflow **PPC codegen unit tests #70** concluiu com sucesso. Os passos de build de `unit_tests`/`ppc_tests` e execução dos testes passaram.
+- No mesmo commit, **Lint & Format Check #80** falhou somente por duas violações de clang-format: alinhamento da assinatura do construtor em `src/system/thread_state.cpp` e linha em branco extra antes do novo teste.
+- Correções de formatação aplicadas em commits `f2915c844f420e5d9410243116ed52add09e9ca8` e `c41750004d3d9271a2bb85fda7522d163fe61871`.
+- Novos workflows para o HEAD `c41750004d3d9271a2bb85fda7522d163fe61871`: **Lint & Format Check #81** e **PPC codegen unit tests #71** foram encontrados em execução na última consulta. Resultado final ainda pendente; não declarar validação completa até ambos concluírem.
+
+A etapa confirma que a versão anterior compilou e passou os testes unitários existentes, mas o teste novo ainda precisa ser confirmado na execução do HEAD corrigido. Nenhum APK foi gerado.
+
