@@ -3647,3 +3647,36 @@ Constatações que devem orientar a implementação:
 - `PPCExecutionFrameScope` já fornece push/pop LIFO, mas o frame é caller-owned e deve sobreviver ao escopo.
 
 Estado desta etapa: nenhuma mudança de produção/teste foi feita após a auditoria; nenhum APK/build Android foi executado. Próxima ação técnica: especificar o contrato de chamada do adaptador (registradores/stack/PC de continuação e exceções), localizar testes e callers de imports/thunks, então implementar o teste Frame A → PPCFunc import → continuação A. Em seguida, cobrir callback reentrante Frame A → import → Frame B → retorno A. Preservar a semântica de contexto-base para kernel/APC/DPC/Save-Restore e não tocar em Save Game/cheats.
+
+
+## Auditoria de chamadas import PPCFunc — 2026-12-15
+
+SDK consultada: `marcuscastrooutlok-web/rexglue-sdk`, branch `test/ppc-interior-branch-targets`, HEAD `c41750004d3d9271a2bb85fda7522d163fe61871`.
+
+Arquivos lidos diretamente:
+- `include/rex/system/thread_state.h` (blob `937f0e62d5793618347b654a9aa7aeaf063e1eb8`)
+- `src/system/thread_state.cpp` (blob `5898dae1a26d200eaafdbafa8e653570bfd49ecc`)
+- `include/rex/ppc/function.h` (blob `611a52f41fe92b76759311e1f6af172ccf61cf2b`)
+- `include/rex/system/function_dispatcher.h` (blob `916f3d6bfa4141cb950f9dbcf5c242ead7684419`)
+- `src/system/function_dispatcher.cpp` (blob `bd4310951d479706603e033b208b4cd16b0a486c`)
+- `tests/unit/system/function_dispatcher_test.cpp` (blob `3332b5391d6fd90051003b3b8cb9c5839874ff2c`)
+
+### Contratos confirmados
+- A ABI continua `PPCFunc = void(PPCContext&, uint8_t* base)`; a tabela do dispatcher armazena `PPCFunc*`.
+- `FunctionDispatcher::Execute(ThreadState*, address)` resolve o ponteiro por endereço e invoca a função com `*thread_state->context()`, isto é, contexto-base. Não serve como caminho direto para execução de import no frame ativo.
+- `ThreadState::active_context()`/ `active_ppc_context()` expõem o contexto do frame ativo, mas `current_ppc_context()` intencionalmente continua retornando o contexto-base.
+- `PPCExecutionFrameScope` faz push/pop LIFO e requer que o frame seja caller-owned e sobreviva ao scope.
+- `GuestToHostFunction` em `include/rex/ppc/function.h` obtém `ts->context()`, constrói contexto temporário e copia somente `r1`, `r13` e FPSCR antes da chamada; copia FPSCR de volta. Não é um bridge genérico de estado PPC nem pode ser assumido como preservador de todos os registradores.
+- O dispatcher legado ajusta `r1`, LR e binding TLS manualmente, restaurando-os apenas no caminho normal. Um novo adaptador não deve depender desse caminho nem redirecionar globalmente a ABI antiga.
+
+### Decisão para o primeiro adaptador (a implementar)
+- Criar entry point explícito e separado para invocar um `PPCFunc*` importado com `PPCExecutionFrame::context` e o `virtual_membase()` do runtime.
+- O adaptador deve ativar o frame por escopo RAII e restaurar o binding TLS anterior por RAII, sem alterar o significado de `ThreadState::context()`/ `current_ppc_context()`.
+- A função importada recebe o contexto explicitamente por referência; não fazer cast de ponteiro de função.
+- Não copiar contexto inteiro para/de temporário. O estado arquitetural permanece no frame; a política de caller/callee-saved e os efeitos colaterais de cada import devem ser testados e documentados.
+- Primeiro teste: Frame A com PC/registradores sentinela → import PPCFunc verifica que recebeu o contexto A e que `active_ppc_context()` aponta para A, altera resultado em r3 → ao retornar, A continua ativo, PC de continuação permanece correto, contexto-base inalterado.
+- Segundo teste: import do Frame A provoca callback reentrante que ativa Frame B; ao retornar, B sai do topo e A volta a ser o frame ativo, com seu PC/estado preservados.
+- Incluir teste de restauração de TLS/frame no caminho de exceção/trap se o contrato do projeto permitir exceções; confirmar política de falhas fatais antes de codificar.
+
+### Estado desta sessão
+Nenhum arquivo de produção/teste da SDK foi alterado nesta etapa; nenhum novo workflow foi disparado. A auditoria identificou o contrato e os riscos, mas o adaptador ainda não foi implementado. Não há APK funcional confirmado. Próxima ação: implementar o entry point separado e os dois testes descritos, executar PPC unit tests e lint, e registrar os resultados reais. Não modificar `PPCFunc`, `REX_LOOKUP_FUNC`, thunks legados, contexto-base, nem o trabalho separado de Save Game/cheats.
