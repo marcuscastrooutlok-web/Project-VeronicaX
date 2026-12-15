@@ -3621,3 +3621,29 @@ Branch SDK: `marcuscastrooutlok-web/rexglue-sdk/test/ppc-interior-branch-targets
 - O arquivo foi reaberto na branch e a linha 280 atual é o fechamento do teste anterior; a tentativa de aplicar uma substituição presumida foi abortada porque o conteúdo não correspondia ao padrão esperado. Nenhum arquivo da SDK foi alterado nesta sessão.
 - Resultado: testes unitários do HEAD passam, mas a validação completa da SDK continua bloqueada pelo lint. Não marcar a infraestrutura de frames como totalmente validada.
 - Próxima ação: obter o diff exato do clang-format 20.1.8 para essa linha (sem adivinhar a mudança), aplicar somente a formatação indicada, verificar novo CI e então seguir para o adaptador PPCFunc de import/host.
+
+
+## Correção confirmada do lint e auditoria inicial do bridge — 2026-12-15
+
+SDK: `marcuscastrooutlok-web/rexglue-sdk`, branch `test/ppc-interior-branch-targets`, HEAD `c41750004d3d9271a2bb85fda7522d163fe61871`.
+
+### CI corrigido — esta seção substitui o status antigo de lint pendente
+- O run **Lint & Format Check #81** (ID `49265761248`) foi executado no commit anterior `f2915c844f420e5d9410243116ed52add09e9ca8`, não no HEAD atual. A API do commit `c417500...` confirma que esse commit removeu exatamente uma linha em branco extra antes do teste de frames (diff `@@ -279,7 +279,6 @@`).
+- No commit `c417500...`, **PPC codegen unit tests #72** (run `49265770163`) concluiu `success` e **Lint & Format Check #82** (run `49265770162`) concluiu `success`.
+- Portanto, a infraestrutura atual de frames passou os dois workflows no HEAD `c417500...`; a falha #81 é histórica e foi corrigida. Nenhuma nova alteração de código foi necessária nesta rechecagem.
+
+### Auditoria inicial para o adaptador import/host
+Arquivos lidos diretamente no HEAD acima:
+- `include/rex/system/thread_state.h`
+- `src/system/thread_state.cpp`
+- `include/rex/system/function_dispatcher.h`
+- `src/system/function_dispatcher.cpp`
+
+Constatações que devem orientar a implementação:
+- `ThreadState::context()` continua retornando o contexto-base persistente; `active_ppc_context()` retorna o contexto do frame ativo, quando existe.
+- O método privado `FunctionDispatcher::Execute(ThreadState*, uint32_t)` chama `GetFunction(address)` e executa `fn(*thread_state->context(), memory_->virtual_membase())`. Portanto, ele ainda não usa o frame ativo e não pode ser reutilizado diretamente como bridge para um frame PPC.
+- A ABI importada permanece `PPCFunc(PPCContext&, uint8_t* base)`; o adaptador deve invocar o ponteiro tipado com a referência explícita ao contexto do frame, sem casts de ponteiro de função.
+- O dispatcher legado ajusta stack/LR e binding TLS manualmente, restaurando no caminho normal. Não redirecionar globalmente esse caminho para `active_ppc_context()`; desenhar um entry point separado e com restauração RAII.
+- `PPCExecutionFrameScope` já fornece push/pop LIFO, mas o frame é caller-owned e deve sobreviver ao escopo.
+
+Estado desta etapa: nenhuma mudança de produção/teste foi feita após a auditoria; nenhum APK/build Android foi executado. Próxima ação técnica: especificar o contrato de chamada do adaptador (registradores/stack/PC de continuação e exceções), localizar testes e callers de imports/thunks, então implementar o teste Frame A → PPCFunc import → continuação A. Em seguida, cobrir callback reentrante Frame A → import → Frame B → retorno A. Preservar a semântica de contexto-base para kernel/APC/DPC/Save-Restore e não tocar em Save Game/cheats.
