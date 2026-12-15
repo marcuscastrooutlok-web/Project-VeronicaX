@@ -3557,3 +3557,56 @@ CI da SDK `marcuscastrooutlok-web/rexglue-sdk`, branch `test/ppc-interior-branch
 
 A etapa confirma que a versão anterior compilou e passou os testes unitários existentes, mas o teste novo ainda precisa ser confirmado na execução do HEAD corrigido. Nenhum APK foi gerado.
 
+
+
+## Estado consolidado para retomada — 2026-12-15
+
+### Objetivo e situação do APK
+- Objetivo permanece: recompilação estática/nativa de Resident Evil Code: Veronica X (Xbox 360) para Android ARM64 com ReXGlue/ReXRuntime; não é emulação.
+- **Ainda não existe APK funcional confirmado nesta linha Project-VeronicaX.** O scaffold Android/launcher existe, mas isso não significa que o código do jogo esteja integrado.
+- A pipeline de análise/codegen precisa completar a validação, gerar C++ do título, integrar o executor/runtime Android, compilar com NDK e só então empacotar/testar o APK no aparelho.
+- Não prometer prazo nem declarar APK pronto sem artefato verificável e teste real.
+
+### Repositórios e branches canônicos
+- Projeto: `marcuscastrooutlok-web/Project-VeronicaX`, branch `android-arm64`; continuidade em `CONTINUATION.md`.
+- SDK: `marcuscastrooutlok-web/rexglue-sdk`, branch `test/ppc-interior-branch-targets`.
+- XEX privado: `marcuscastrooutlok-web/recvx-private-build`, branch `veronicax-game-input`, arquivo `game/Default.xex`.
+- Não tocar no trabalho separado de Save Game/cheats, especialmente na branch `save-state-frame-prototype` do SDK.
+
+### Arquitetura PPC já investigada
+- A ABI legada `PPCFunc = void(PPCContext&, uint8_t* base)`, `SetFunction`, `REX_LOOKUP_FUNC`, imports e thunks permanece baseada em `PPCFunc*`; não converter ponteiros por cast nem reutilizar a tabela legada para funções de bloco.
+- O codegen atual emite uma função C++ monolítica por `FunctionNode`; branches para endereços interiores de outras funções não são resolvidos genericamente. A simples emissão de labels não gera o corpo do bloco de destino.
+- A direção arquitetural proposta é uma camada tipada separada de blocos PPC e dispatcher por PC guest, com resultados explícitos (continuar, chamada guest, retorno, tail transfer, chamada host/import, trap). Tail transfer deve reutilizar frame, evitando crescimento de stack nativa em loops.
+- Preservar `ThreadState::context()` e `current_ppc_context()` como contexto-base legado até migração explícita. Kernel, PCR, APC/DPC, Save/Restore e wrappers dependem dessa semântica.
+- Contexto de frame deve ser separado; chamadas bloco→import precisam de adaptador explícito para invocar o thunk `PPCFunc*` com contexto ABI definido e reconciliar estado. Callbacks guest reentrantes precisam suspender/retomar frames corretamente.
+- `PPCImageInfo` atual não possui mapa de blocos nem versionamento ABI; não alterar seu layout silenciosamente. Planejar tabela/estrutura paralela versionada.
+- `context_backed_registers` continua desativado globalmente.
+
+### Infraestrutura de frames implementada na SDK
+- Em `include/rex/system/thread_state.h`: `PPCExecutionFrame` com `PPCContext` e `guest_pc`; pilha por `ThreadState`; `active_frame()`, `active_context()`, `PPCExecutionFrameScope` RAII e helper TLS `active_ppc_context()`.
+- Em `src/system/thread_state.cpp`: push/pop LIFO, escopo RAII e assert contra destruição com frames ativos.
+- Teste em `tests/unit/system/function_dispatcher_test.cpp`: frames aninhados, callback, restauração do frame pai e preservação do contexto-base.
+- Commits SDK: `698fbec01c4a2a6dc06a0698d2759d112d377c23`, `14f7131addef30b33ece4952ea345081f49da86f`, `94a4f77921ce6b1fcefbd8173d09b5e711049604`, `85228c2476d8a8da917e3a8bb7185e54a9961244`, `f2915c844f420e5d9410243116ed52add09e9ca8`, `c41750004d3d9271a2bb85fda7522d163fe61871`.
+- Limite: infraestrutura ainda não está ligada ao codegen, executor, imports ou callbacks. Não equivale a execução do jogo.
+
+### CI mais recente conhecido (não presumir estado atual)
+- Commit `85228c2476d8a8da917e3a8bb7185e54a9961244`: **PPC codegen unit tests #70** passou; **Lint & Format Check #80** falhou por formatação.
+- Correções de estilo foram enviadas nos commits `f2915c844f420e5d9410243116ed52add09e9ca8` e `c41750004d3d9271a2bb85fda7522d163fe61871`.
+- Para HEAD `c41750004d3d9271a2bb85fda7522d163fe61871`: Lint #81 (run ID `49265761248`, job `151570929798`) foi consultado e falhou com uma violação restante em `tests/unit/system/function_dispatcher_test.cpp:280`; PPC codegen unit tests #71 (run ID `49265761143`, job `151570929264`) estava em andamento na última consulta.
+- Portanto, **CI do HEAD corrigido não está validado**. É necessário buscar o arquivo atual, corrigir clang-format na linha indicada, disparar/verificar workflows e registrar resultados reais.
+
+### Próximas ações concretas
+1. Buscar a versão atual de `tests/unit/system/function_dispatcher_test.cpp` na branch SDK `test/ppc-interior-branch-targets`; corrigir exatamente a violação clang-format indicada na linha 280, sem alterações especulativas.
+2. Consultar o resultado final do run #71; se falhou, obter log e corrigir a causa real.
+3. Verificar CI do novo HEAD após a correção (lint e testes unitários); registrar commits, IDs e resultados.
+4. Atualizar este arquivo com os resultados verificados.
+5. Com a infraestrutura de frames validada, implementar primeiro o adaptador tipado de import/host com teste Frame A → PPCFunc import → retorno à continuação de A; depois callback reentrante Frame A → import → Frame B → retorno a A.
+6. Só depois iniciar o dispatcher de blocos e integração com codegen, preservando o caminho PPCFunc legado.
+7. Retomar a geração completa do código do jogo, integração NDK/runtime Android e APK somente após resolver as etapas anteriores.
+
+### Regras para a próxima sessão
+- Trabalhar em português, com instruções compatíveis com Android/Termux e GitHub Actions; o usuário não dispõe de computador.
+- Ao receber “Ok”, executar a próxima ação concreta; evitar ciclos de investigação sem mudança verificável.
+- Distinguir claramente: feito, falhou, em andamento e ainda não iniciado.
+- Ao atualizar esta continuidade, informar sempre repositório, branch, caminho e SHA do commit.
+- Não expor secrets/tokens. Não modificar o trabalho separado de Save Game/cheats.
