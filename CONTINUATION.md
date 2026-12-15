@@ -3610,3 +3610,14 @@ A etapa confirma que a versão anterior compilou e passou os testes unitários e
 - Distinguir claramente: feito, falhou, em andamento e ainda não iniciado.
 - Ao atualizar esta continuidade, informar sempre repositório, branch, caminho e SHA do commit.
 - Não expor secrets/tokens. Não modificar o trabalho separado de Save Game/cheats.
+
+
+## Rechecagem dos workflows da SDK — 2026-12-15
+
+Branch SDK: `marcuscastrooutlok-web/rexglue-sdk/test/ppc-interior-branch-targets`, HEAD confirmado `c41750004d3d9271a2bb85fda7522d163fe61871`.
+
+- **PPC codegen unit tests #71** — run `49265761143`, job `151570929264`: conclusão `success`. Configuração, build de `unit_tests`/ `ppc_tests` e execução dos testes passaram.
+- **Lint & Format Check #81** — run `49265761248`, job `151570929798`: conclusão `failure`. Log aponta uma ocorrência de clang-format em `tests/unit/system/function_dispatcher_test.cpp:280:2`.
+- O arquivo foi reaberto na branch e a linha 280 atual é o fechamento do teste anterior; a tentativa de aplicar uma substituição presumida foi abortada porque o conteúdo não correspondia ao padrão esperado. Nenhum arquivo da SDK foi alterado nesta sessão.
+- Resultado: testes unitários do HEAD passam, mas a validação completa da SDK continua bloqueada pelo lint. Não marcar a infraestrutura de frames como totalmente validada.
+- Próxima ação: obter o diff exato do clang-format 20.1.8 para essa linha (sem adivinhar a mudança), aplicar somente a formatação indicada, verificar novo CI e então seguir para o adaptador PPCFunc de import/host.
