@@ -3680,3 +3680,27 @@ Arquivos lidos diretamente:
 
 ### Estado desta sessão
 Nenhum arquivo de produção/teste da SDK foi alterado nesta etapa; nenhum novo workflow foi disparado. A auditoria identificou o contrato e os riscos, mas o adaptador ainda não foi implementado. Não há APK funcional confirmado. Próxima ação: implementar o entry point separado e os dois testes descritos, executar PPC unit tests e lint, e registrar os resultados reais. Não modificar `PPCFunc`, `REX_LOOKUP_FUNC`, thunks legados, contexto-base, nem o trabalho separado de Save Game/cheats.
+
+
+## Primeiro adaptador PPCFunc por frame — 2026-12-15
+
+SDK: `marcuscastrooutlok-web/rexglue-sdk`, branch `test/ppc-interior-branch-targets`.
+
+### Alterações commitadas
+- Header `include/rex/system/function_dispatcher.h`: declarou `FunctionDispatcher::ExecuteFrameFunction(ThreadState*, PPCExecutionFrame*, PPCFunc*, uint32_t continuation_pc)`.
+- Source `src/system/function_dispatcher.cpp`: implementou caminho separado. Valida ponteiros, salva/restaura o ThreadState TLS anterior por RAII, define `frame->guest_pc = continuation_pc`, ativa o frame via `PPCExecutionFrameScope` e chama `func(frame->context, memory_->virtual_membase())`.
+- Teste `tests/unit/system/function_dispatcher_test.cpp`: adicionou `FunctionDispatcher: frame import uses frame context and preserves base context`, verificando contexto recebido, `active_ppc_context()`, contexto-base via `current_ppc_context()`, r3, PC de continuação, pop do frame e restauração do TLS.
+
+Commits da SDK (ordem):
+- Header: `7b59ef69e36943c62d56a17d7fe9250e016eb371`
+- Source: `0fc0cd2c8cfd56dd5d7891b119a0a274b67e06b0`
+- Teste: `637a81757a4e680dd99f91e73c3810cb92b5d838` (HEAD confirmado via API de branch).
+
+### Validação pendente / limitações
+- Consulta dos workflows associados ao commit `637a817...` retornou lista vazia; ainda não há resultado CI associado a este HEAD. Não declarar build/teste como aprovado.
+- Nenhum teste foi executado localmente nesta sessão.
+- O primeiro teste cobre a chamada simples e a restauração do estado-base/TLS; a reentrada A → import → Frame B → retorno A ainda não foi implementada/testada.
+- O adaptador recebe um ponteiro PPCFunc explicitamente; não faz lookup/registro automático de import, não altera a ABI legada e ainda não está integrado ao executor de blocos/codegen.
+- Próximas ações: confirmar como disparar workflows neste branch (verificar triggers/PR), corrigir qualquer falha de compilação/clang-format; depois adicionar teste reentrante aninhado e teste de restauração de TLS/frame em falha compatível com a política de exceções do projeto. Só então ligar imports/thunks ao executor PPC por PC.
+
+Nenhuma alteração foi feita no repositório Project-VeronicaX além deste registro; nenhum APK foi produzido.
