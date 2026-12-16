@@ -3704,3 +3704,22 @@ Commits da SDK (ordem):
 - Próximas ações: confirmar como disparar workflows neste branch (verificar triggers/PR), corrigir qualquer falha de compilação/clang-format; depois adicionar teste reentrante aninhado e teste de restauração de TLS/frame em falha compatível com a política de exceções do projeto. Só então ligar imports/thunks ao executor PPC por PC.
 
 Nenhuma alteração foi feita no repositório Project-VeronicaX além deste registro; nenhum APK foi produzido.
+
+
+## Validação do adaptador PPC por frame e reentrada — 2026-12-15
+
+SDK: `marcuscastrooutlok-web/rexglue-sdk`, branch `test/ppc-interior-branch-targets`.
+
+- O commit `637a81757a4e680dd99f91e73c3810cb92b5d838` teve o workflow **PPC codegen unit tests #75** concluído com sucesso (run `49679281463`). O build C++ e a execução do conjunto CTest passaram.
+- O workflow **Lint & Format Check #85** falhou exclusivamente no passo de formatação, apontando linhas de quebra/indentação em `include/rex/system/function_dispatcher.h` e `src/system/function_dispatcher.cpp`. O log não apontou erro de script ou dependência; esses passos foram ignorados por causa da falha anterior.
+- Foram enviados ajustes de formatação nos commits `98d3769e036cf3d11f1cfee6132a7ce1c0ccf315` (header) e `07b0413b51aa5f026b1cad75c2df4b25fc440218` (source).
+- Foi adicionado teste de reentrada `FunctionDispatcher: reentrant frame import restores parent frame` no commit `6ec03fbaa9de2efd6f6baa50910c3ce22bfd278e`. Ele verifica ativação de Frame B dentro do import do Frame A, preservação dos PCs de continuação e retorno do Frame A como frame ativo após B.
+- HEAD confirmado da branch: `6ec03fbaa9de2efd6f6baa50910c3ce22bfd278e`.
+- Workflows para o HEAD mais recente: **Lint & Format Check #88** (run `49684622594`) e **PPC codegen unit tests #78** (run `49684622586`) foram iniciados e estavam em andamento na última consulta. Resultado ainda não confirmado.
+
+### Estado técnico
+- Adaptador separado `ExecuteFrameFunction` está implementado e o teste simples passou no CI #75.
+- Teste reentrante foi adicionado, mas ainda aguarda resultado do CI #78.
+- Não integrar ainda ao executor de blocos ou ao caminho legado antes da validação final.
+- Próxima ação: consultar resultados finais dos runs #88 e #78; corrigir eventuais falhas; só depois avançar para integração de imports/dispatcher por PC. Não alterar a branch `save-state-frame-prototype`.
+- Nenhum APK foi produzido nesta etapa.
