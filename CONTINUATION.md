@@ -3723,3 +3723,11 @@ SDK: `marcuscastrooutlok-web/rexglue-sdk`, branch `test/ppc-interior-branch-targ
 - Não integrar ainda ao executor de blocos ou ao caminho legado antes da validação final.
 - Próxima ação: consultar resultados finais dos runs #88 e #78; corrigir eventuais falhas; só depois avançar para integração de imports/dispatcher por PC. Não alterar a branch `save-state-frame-prototype`.
 - Nenhum APK foi produzido nesta etapa.
+
+
+## Ajuste adicional de clang-format — 2026-12-15
+
+- O Lint #88 (run `49684622594`) falhou novamente no passo clang-format. Log detalhado apontou a definição de `ExecuteFrameFunction` em `src/system/function_dispatcher.cpp` e a chamada longa de `REQUIRE` em `tests/unit/system/function_dispatcher_test.cpp` (além do fechamento de arquivo na linha 371, que será reavaliado pelo próximo lint).
+- Foram feitos ajustes adicionais nos commits SDK `a40729fde58f285a3b2d3e5c284358d2c1add77e` (source) e `87f7373a5abc705e85744d80baee0b9477e35394` (teste).
+- Runs iniciados após esses ajustes: Lint #89 `49684770257` e Unit Tests #79 `49684770336`; ambos estavam em andamento na última consulta. Unit Tests #78 `49684622586` também permanecia em andamento para o commit anterior.
+- Próxima ação obrigatória: verificar conclusão dos runs #89/#79. Não marcar lint como corrigido até obter conclusão verde. Se persistir a falha de formatação, obter log e aplicar o formato exato.
